@@ -2,17 +2,19 @@
 <html lang="sv">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <title>Hembudget</title>
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--tx:#1d2330;--mut:#6b7385;--line:#e3e6ec;--acc:#2f6fed;--cat:#eaf0fd;--tot:#1d2330;--totx:#fff;--err:#c0392b}
-@media(prefers-color-scheme:dark){:root{--bg:#14171d;--card:#1c2029;--tx:#e8ebf2;--mut:#98a0b3;--line:#2c323f;--acc:#6b9bff;--cat:#232a3a;--tot:#2c3446;--totx:#fff}}
+:root{--bg:#f3f1ec;--card:#fffefb;--tx:#23302c;--mut:#78827d;--line:#e6e2d9;--acc:#2f7d6d;--onacc:#fff;--accs:#e1efea;--cat:#e8f1ec;--tot:#2c4a42;--totx:#fff;--err:#c0392b;--nowbg:rgba(47,125,109,.10);--pos:#8be9b8;--neg:#ff9a90}
+@media(prefers-color-scheme:dark){:root{--bg:#141a18;--card:#1b2320;--tx:#e6ece9;--mut:#93a09a;--line:#2b3631;--acc:#5fc0a8;--onacc:#10231d;--accs:#24372f;--cat:#22302a;--tot:#2f4a41;--totx:#fff;--nowbg:rgba(95,192,168,.14)}}
 *{box-sizing:border-box}
-body{margin:0;font:15px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+body{margin:0;font:15px/1.4 'Plus Jakarta Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums;background:var(--bg);color:var(--tx)}
 header{display:flex;gap:12px;align-items:center;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
 header h1{font-size:18px;margin:0 8px 0 0}
 .tab,button,select{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
-.tab.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.tab.on{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
 .sp{flex:1}#st{color:var(--mut);font-size:13px}#st.err{color:var(--err)}
 main{padding:12px 16px}
 .wrap{overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;max-height:calc(100vh - 120px)}
@@ -32,7 +34,7 @@ td.n{padding-left:16px}
 td.addr{text-align:left}td.addr button{border:none;background:none;color:var(--acc);padding:4px 16px;font-size:13px}
 #login{max-width:340px;margin:12vh auto;background:var(--card);padding:24px;border:1px solid var(--line);border-radius:12px}
 #login input{width:100%;margin:6px 0 12px;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
-#login button{width:100%;background:var(--acc);color:#fff;border:none;padding:10px}
+#login button{width:100%;background:var(--acc);color:var(--onacc);border:none;padding:10px}
 #lerr{color:var(--err);font-size:13px;min-height:18px}
 .loans td input{width:110px}.loans td input[type=date]{width:140px}.loans td input.nm{width:150px;text-align:left}
 .hint{color:var(--mut);font-size:13px;margin:10px 2px}
@@ -62,6 +64,22 @@ tr.tot0 td{background:var(--tot);color:var(--totx);font-weight:700}
   .loans tr.tot td{position:static}
   .loans td select{width:150px;font-size:16px}
 }
+header{box-shadow:0 1px 10px rgba(30,45,40,.06);border-bottom-color:transparent}
+header h1{font-weight:700;letter-spacing:-.01em}
+.tab,button,select{border-radius:10px}
+.wrap{border-radius:16px;border-color:transparent;box-shadow:0 2px 16px rgba(30,45,40,.08)}
+th{font-weight:600;color:var(--mut);font-size:13px}
+th.now{color:var(--acc)}
+th.now,td.now{background-image:linear-gradient(var(--nowbg),var(--nowbg))}
+td input:focus{border-color:var(--acc)}
+#login{border-radius:18px;box-shadow:0 6px 28px rgba(30,45,40,.12);border-color:transparent}
+#nav{display:contents}
+@media(max-width:700px){
+  main{padding-bottom:84px}
+  #nav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;gap:6px;background:var(--card);padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));box-shadow:0 -2px 14px rgba(30,45,40,.12);border-radius:18px 18px 0 0}
+  #nav .tab{flex:1;border:none;background:none;padding:11px 6px;font-weight:600;color:var(--mut);border-radius:12px}
+  #nav .tab.on{background:var(--accs);color:var(--acc)}
+}
 </style>
 </head>
 <body>
@@ -75,9 +93,8 @@ tr.tot0 td{background:var(--tot);color:var(--totx);font-weight:700}
 
 <div id="app" class="hide">
   <header>
-    <h1>Hembudget</h1>
-    <button class="tab on" data-t="lop">Löpande</button>
-    <button class="tab" data-t="lan">Lån</button>
+    <h1>🏡 Hembudget</h1>
+    <nav id="nav"><button class="tab on" data-t="lop">🧾 Löpande</button><button class="tab" data-t="lan">🏦 Lån</button></nav>
     <select id="yr"></select><select id="mm"></select><button id="cp" title="Fyller tomma rutor i vald månad med förra månadens belopp">Kopiera förra månaden</button>
     <span class="sp"></span><span id="st"></span>
     <button id="out">Logga ut</button>
@@ -183,7 +200,7 @@ function renderTable(){
   }
   h += '<tr class="tot0"><td>Summa utgifter</td>' + MN.map((_, i) => `<td data-col="${i+1}" data-tm="${i+1}"></td>`).join('') + '<td data-ty></td></tr>';
   h += '<tr class="tot"><td>Blir över</td>' + MN.map((_, i) => `<td data-col="${i+1}" data-bm="${i+1}"></td>`).join('') + '<td data-by></td></tr></tbody>';
-  $('#tbl').innerHTML = h; updateTotals(); applyMonth();
+  $('#tbl').innerHTML = h; updateTotals(); applyMonth(); markNow();
 }
 function updateTotals(){
   const rm = {}, cm = {}, tm = {}; let ty = 0;
@@ -208,7 +225,7 @@ function updateTotals(){
   document.querySelectorAll('tr[data-i]').forEach(tr => tr.querySelector('.rt').textContent = fmt(rowI[tr.dataset.i] || 0));
   document.querySelectorAll('[data-im]').forEach(td => td.textContent = fmt(im[td.dataset.im] || 0));
   const itd = document.querySelector('[data-it]'); if (itd) itd.textContent = fmt(iy);
-  const setBal = (td, v) => { td.textContent = fmt(v); td.style.color = v < 0 ? '#ff8a80' : ''; };
+  const setBal = (td, v) => { td.textContent = fmt(v); td.style.color = v < 0 ? 'var(--neg)' : 'var(--pos)'; };
   document.querySelectorAll('[data-bm]').forEach(td => setBal(td, (im[td.dataset.bm] || 0) - (tm[td.dataset.bm] || 0)));
   const by = document.querySelector('[data-by]'); if (by) setBal(by, iy - ty);
   updateLoanTotals();
@@ -256,6 +273,10 @@ $('#tbl').addEventListener('click', async e => {
   if (error) { status(error.message.includes('duplicate') ? 'Namnet finns redan' : error.message, true); return; }
   await loadStatic(); renderTable();
 });
+function markNow(){
+  const [ny, nm] = nowYM();
+  document.querySelectorAll('#tbl [data-col]').forEach(c => c.classList.toggle('now', year === ny && +c.dataset.col === nm));
+}
 function applyMonth(){
   const m = $('#mm').value;
   document.querySelectorAll('#tbl [data-col]').forEach(c => c.classList.toggle('sel', c.dataset.col === m));
