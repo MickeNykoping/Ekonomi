@@ -307,7 +307,7 @@ function renderLoans(){
   let h = '<thead><tr><th>Lån</th><th>Saldo</th><th>Saldo avser datum</th><th>Amortering/mån</th><th>Ränta %</th><th>Saldo idag</th><th>Ränta/mån</th><th>Totalt/mån</th><th>Kopplad utgift</th></tr></thead><tbody>';
   for (const l of loans) {
     const eff = termAt(l.id, new Date().getFullYear(), new Date().getMonth() + 1);
-    const opts = '<option value="">–</option>' + rows.map(r => `<option value="${r.id}"${r.id == l.expense_row_id ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
+    const opts = '<option value="">–</option>' + rows.map(r => `<option value="${r.id}"${r.id == l.expense_row_id ? ' selected' : ''}>${esc(r.name)}</option>`).join('') + '<option value="new">+ Ny utgiftsrad…</option>';
     h += `<tr data-l="${l.id}"><td><input class="nm" data-f="name" value="${esc(l.name)}"></td>
       <td data-label="Saldo"><input inputmode="decimal" data-f="balance" value="${l.balance}"></td>
       <td data-label="Saldo avser datum"><input type="date" data-f="balance_date" value="${l.balance_date}"></td>
@@ -337,6 +337,7 @@ function updateLoanTotals(){
 }
 $('#ltbl').addEventListener('change', async e => {
   const el = e.target, f = el.dataset.f, l = loans.find(x => x.id == el.closest('tr').dataset.l); if (!f || !l) return;
+  if (f === 'expense_row_id' && el.value === 'new') return newRowFor(l);
   if (f === 'monthly_amortization' || f === 'interest_rate') return saveTerm(l, f, el);
   let v = el.value;
   if (f !== 'name' && f !== 'balance_date') { v = parse(v); if (Number.isNaN(v) || (v === null && f === 'balance')) { el.value = l[f] ?? ''; status('Ogiltigt värde', true); return; } }
@@ -350,6 +351,15 @@ $('#ltbl').addEventListener('change', async e => {
   if (upd.balance_date) el.closest('tr').querySelector('[data-f=balance_date]').value = upd.balance_date;
   updateLoanTotals();
 });
+async function newRowFor(l){
+  const name = prompt('Namn på den nya utgiftsraden i Löpande:', l.name); if (!name || !name.trim()) { renderLoans(); return; }
+  const cat = cats.find(c => c.name === 'Övrigt') || cats[cats.length - 1];
+  const ins = await sb.from('expense_rows').insert({ category_id: cat.id, name: name.trim(), sort: Math.max(0, ...rows.map(r => r.sort)) + 1 }).select().single();
+  if (ins.error) { status(ins.error.message.includes('duplicate') ? 'Det finns redan en rad med det namnet' : ins.error.message, true); renderLoans(); return; }
+  const up = await sb.from('loans').update({ expense_row_id: ins.data.id }).eq('id', l.id);
+  if (up.error) { status(up.error.message, true); return; }
+  await loadStatic(); renderTable(); renderLoans(); status('Sparat ✓');
+}
 async function saveTerm(l, f, el){
   const d = new Date(), eff = termAt(l.id, d.getFullYear(), d.getMonth() + 1), old = (f === 'interest_rate' ? eff.r : eff.a) ?? '';
   const v = parse(el.value); if (Number.isNaN(v)) { el.value = old; status('Ogiltigt värde', true); return; }
