@@ -37,6 +37,8 @@ td.addr{text-align:left}td.addr button{border:none;background:none;color:var(--a
 .loans td input{width:110px}.loans td input[type=date]{width:140px}.loans td input.nm{width:150px;text-align:left}
 .hint{color:var(--mut);font-size:13px;margin:10px 2px}
 .hide{display:none}
+.th{padding:5px 2px;border-bottom:1px solid var(--line)}.th button{padding:0 6px;margin-left:6px}
+#dtbl td{padding:5px 8px}
 tr.tot0 td{background:var(--tot);color:var(--totx);font-weight:700}
 .loans td select{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:3px;max-width:150px}
 @media(max-width:700px){
@@ -84,6 +86,11 @@ tr.tot0 td{background:var(--tot);color:var(--totx);font-weight:700}
       <div class="wrap"><table id="ltbl" class="loans"></table></div>
       <p class="hint">Fyll i saldot från banken och datumet det gällde. Har du angett amortering per månad räknar sidan själv ner saldot för varje hel månad som gått sedan datumet. Skriv in ett nytt saldo när du vill justera.</p>
       <button id="addloan">+ Lägg till lån</button>
+      <h3 style="margin:20px 2px 8px">Utveckling per månad</h3>
+      <div class="wrap"><table id="dtbl"></table></div>
+      <p class="hint">Saldo vid månadens slut för valt år. Kommande månader är en prognos med amorteringen. Räntan är ungefärlig och räknas på föregående månads saldo.</p>
+      <h3 style="margin:20px 2px 8px">Ränta och amortering – historik</h3>
+      <div id="thist"></div>
     </div>
   </main>
 </div>
@@ -99,7 +106,7 @@ const MN = ['Jan','Feb','Mar','Apr','Maj','Jun','Jul','Aug','Sep','Okt','Nov','D
 const fmt = n => Math.round(n).toLocaleString('sv-SE');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const parse = s => { s = String(s).replace(/\s/g,'').replace(',','.'); if (s==='') return null; const n = Number(s); return isNaN(n) ? NaN : n; };
-let year = new Date().getFullYear(), cats = [], rows = [], ent = {}, pay = {}, inc = [], ient = {}, loans = [], started = false;
+let year = new Date().getFullYear(), cats = [], rows = [], ent = {}, pay = {}, inc = [], ient = {}, terms = [], loans = [], started = false;
 
 function status(t, err){ const e = $('#st'); e.textContent = t; e.className = err ? 'err' : ''; }
 
@@ -135,8 +142,9 @@ async function loadStatic(){
     sb.from('loans').select('*').order('sort')]);
   if (c.error || r.error || l.error) { status('Kunde inte hämta data', true); return; }
   cats = c.data; rows = r.data; loans = l.data;
-  const i = await sb.from('income_rows').select('*').order('sort'); inc = i.error ? [] : i.data;
+  const i = await sb.from('income_rows').select('*').order('sort'); inc = i.error ? [] : i.data; await loadTerms();
 }
+async function loadTerms(){ const t = await sb.from('loan_terms').select('*').order('valid_from'); terms = t.error ? [] : t.data; }
 async function loadEntries(){
   const { data, error } = await sb.from('entries').select('*').limit(10000);
   if (error) { status('Kunde inte hämta belopp', true); return; }
@@ -255,28 +263,38 @@ MN.forEach((n, i) => $('#mm').add(new Option(n, i + 1, false, i === new Date().g
 $('#yr').onchange = async e => { year = +e.target.value; await loadEntries(); renderTable(); };
 
 /* ---------- Lån ---------- */
-function cur(l){
-  if (l.expense_row_id) {
-    const a = +l.monthly_amortization || 0, b = new Date(l.balance_date), t = new Date(), now = t.getFullYear() * 12 + t.getMonth() + 1;
-    let y = b.getFullYear(), m = b.getMonth() + 1, bal = +l.balance;
-    while (true) { m++; if (m > 12) { m = 1; y++; } if (y * 12 + m > now) break; const p = pay[l.expense_row_id + '-' + y + '-' + m]; if (p) bal -= (a || p); }
-    return Math.max(0, bal);
-  }
-  const a = +l.monthly_amortization || 0; if (!a) return +l.balance;
-  const b = new Date(l.balance_date), t = new Date();
-  let m = (t.getFullYear() - b.getFullYear()) * 12 + t.getMonth() - b.getMonth();
-  if (t.getDate() < b.getDate()) m--;
-  return Math.max(0, l.balance - a * Math.max(0, m));
+function termAt(id, y, m){
+  const k = y * 12 + m; let best = null;
+  for (const t of terms) { if (t.loan_id !== id) continue; const [ty, tm] = t.valid_from.split('-'); if (+ty * 12 + +tm <= k && (!best || t.valid_from > best.valid_from)) best = t; }
+  const n = v => v == null ? null : +v;
+  if (best) return { a: n(best.amortization), r: n(best.interest_rate) };
+  const l = loans.find(x => x.id === id) || {}; return { a: n(l.monthly_amortization), r: n(l.interest_rate) };
 }
+const nowK = () => { const n = new Date(); return n.getFullYear() * 12 + n.getMonth() + 1; };
+function amt(l, y, m){
+  const a = termAt(l.id, y, m).a || 0;
+  if (l.expense_row_id) { const p = pay[l.expense_row_id + '-' + y + '-' + m]; return p ? (a || p) : (y * 12 + m > nowK() ? a : 0); }
+  return a;
+}
+function balAt(l, y, m){
+  const b = new Date(l.balance_date), bk = b.getFullYear() * 12 + b.getMonth() + 1, k = y * 12 + m;
+  const ym = j => [Math.floor((j - 1) / 12), ((j - 1) % 12) + 1];
+  let bal = +l.balance;
+  for (let j = bk + 1; j <= k; j++) bal -= amt(l, ...ym(j));
+  for (let j = k + 1; j <= bk; j++) bal += amt(l, ...ym(j));
+  return Math.max(0, bal);
+}
+function cur(l){ const n = new Date(); return balAt(l, n.getFullYear(), n.getMonth() + 1); }
 function renderLoans(){
   let h = '<thead><tr><th>Lån</th><th>Saldo</th><th>Saldo avser datum</th><th>Amortering/mån</th><th>Ränta %</th><th>Saldo idag</th><th>Ränta/mån</th><th>Sänkt sedan saldo</th><th>Kopplad utgift</th></tr></thead><tbody>';
   for (const l of loans) {
+    const eff = termAt(l.id, new Date().getFullYear(), new Date().getMonth() + 1);
     const opts = '<option value="">–</option>' + rows.map(r => `<option value="${r.id}"${r.id == l.expense_row_id ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
     h += `<tr data-l="${l.id}"><td><input class="nm" data-f="name" value="${esc(l.name)}"></td>
       <td data-label="Saldo"><input inputmode="decimal" data-f="balance" value="${l.balance}"></td>
       <td data-label="Saldo avser datum"><input type="date" data-f="balance_date" value="${l.balance_date}"></td>
-      <td data-label="Amortering/mån"><input inputmode="decimal" data-f="monthly_amortization" value="${l.monthly_amortization ?? ''}"></td>
-      <td data-label="Ränta %"><input inputmode="decimal" data-f="interest_rate" value="${l.interest_rate ?? ''}"></td>
+      <td data-label="Amortering/mån"><input inputmode="decimal" data-f="monthly_amortization" value="${eff.a ?? ''}"></td>
+      <td data-label="Ränta %"><input inputmode="decimal" data-f="interest_rate" value="${eff.r ?? ''}"></td>
       <td class="cs" data-label="Saldo idag" data-now></td><td data-label="Ränta/mån" data-int></td><td data-label="Sänkt sedan saldo" data-chg></td><td data-label="Kopplad utgift"><select data-f="expense_row_id">${opts}</select></td></tr>`;
   }
   h += '<tr class="tot"><td>Skulder totalt</td><td></td><td></td><td></td><td></td><td data-lt></td><td data-li></td><td data-lc></td><td></td></tr></tbody>';
@@ -287,14 +305,15 @@ function updateLoanTotals(){
   let t = 0, it = 0, tc = 0;
   document.querySelectorAll('tr[data-l]').forEach(tr => {
     const l = loans.find(x => x.id == tr.dataset.l); if (!l) return;
-    const n = cur(l), i = l.interest_rate ? n * l.interest_rate / 100 / 12 : 0;
+    const n = cur(l), rt = termAt(l.id, new Date().getFullYear(), new Date().getMonth() + 1).r, i = rt ? n * rt / 1200 : 0;
     tr.querySelector('[data-now]').textContent = fmt(n); tr.querySelector('[data-int]').textContent = i ? fmt(i) : '';
     tr.querySelector('[data-chg]').textContent = n !== +l.balance ? fmt(n - l.balance) : ''; tc += n - l.balance; t += n; it += i;
   });
-  $('[data-lt]').textContent = fmt(t); $('[data-li]').textContent = it ? fmt(it) : ''; $('[data-lc]').textContent = tc ? fmt(tc) : '';
+  $('[data-lt]').textContent = fmt(t); $('[data-li]').textContent = it ? fmt(it) : ''; $('[data-lc]').textContent = tc ? fmt(tc) : ''; renderDev();
 }
 $('#ltbl').addEventListener('change', async e => {
   const el = e.target, f = el.dataset.f, l = loans.find(x => x.id == el.closest('tr').dataset.l); if (!f || !l) return;
+  if (f === 'monthly_amortization' || f === 'interest_rate') return saveTerm(l, f, el);
   let v = el.value;
   if (f !== 'name' && f !== 'balance_date') { v = parse(v); if (Number.isNaN(v) || (v === null && f === 'balance')) { el.value = l[f] ?? ''; status('Ogiltigt värde', true); return; } }
   if (f === 'balance' || f === 'monthly_amortization') { /* saldo ändrat: datum följer med */ }
@@ -307,6 +326,40 @@ $('#ltbl').addEventListener('change', async e => {
   if (upd.balance_date) el.closest('tr').querySelector('[data-f=balance_date]').value = upd.balance_date;
   updateLoanTotals();
 });
+async function saveTerm(l, f, el){
+  const d = new Date(), eff = termAt(l.id, d.getFullYear(), d.getMonth() + 1), old = (f === 'interest_rate' ? eff.r : eff.a) ?? '';
+  const v = parse(el.value); if (Number.isNaN(v)) { el.value = old; status('Ogiltigt värde', true); return; }
+  const def = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  const ym = (prompt('Gäller från vilken månad? (ÅÅÅÅ-MM)\nTidigare månader påverkas inte.', def) || '').trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) { el.value = old; return; }
+  const base = termAt(l.id, +ym.slice(0, 4), +ym.slice(5, 7)), isR = f === 'interest_rate';
+  status('Sparar…');
+  const { error } = await sb.from('loan_terms').upsert({ loan_id: l.id, valid_from: ym + '-01', amortization: isR ? base.a : v, interest_rate: isR ? v : base.r }, { onConflict: 'loan_id,valid_from' });
+  if (error) { status('Kunde inte spara: ' + error.message, true); el.value = old; return; }
+  await loadTerms(); renderLoans(); status('Sparat ✓');
+}
+function renderDev(){
+  const el = $('#dtbl'); if (!el) return;
+  const bal = (l, y, m) => m < 1 ? balAt(l, y - 1, 12) : balAt(l, y, m);
+  const tot = Array(13).fill(0), ti = Array(13).fill(0); let h = '<thead><tr><th>Lån</th>' + MN.map(m => `<th>${m}</th>`).join('') + '</tr></thead><tbody>';
+  for (const l of loans) {
+    h += `<tr><td>${esc(l.name)}</td>`;
+    for (let m = 1; m <= 12; m++) { const b = bal(l, year, m); tot[m] += b; ti[m] += bal(l, year, m - 1) * (termAt(l.id, year, m).r || 0) / 1200; h += `<td>${fmt(b)}</td>`; }
+    tot[0] += bal(l, year, 0); h += '</tr>';
+  }
+  h += '<tr class="tot0"><td>Skulder totalt</td>' + tot.slice(1).map(v => `<td>${fmt(v)}</td>`).join('') + '</tr>';
+  h += '<tr class="cat"><td>Sänkt under månaden</td>' + tot.slice(1).map((v, i) => `<td>${fmt(tot[i] - v)}</td>`).join('') + '</tr>';
+  h += '<tr><td>Ränta (ca)</td>' + ti.slice(1).map(v => `<td>${v ? fmt(v) : ''}</td>`).join('') + '</tr></tbody>';
+  el.innerHTML = h;
+  const nm = id => (loans.find(l => l.id === id) || {}).name || '';
+  $('#thist').innerHTML = terms.length ? terms.slice().sort((a, b) => nm(a.loan_id).localeCompare(nm(b.loan_id)) || a.valid_from.localeCompare(b.valid_from))
+    .map(t => `<div class="th">${esc(nm(t.loan_id))} – från ${t.valid_from.slice(0, 7)}: amortering ${t.amortization ?? '–'} kr, ränta ${t.interest_rate ?? '–'} % <button data-dt="${t.id}">✕</button></div>`).join('')
+    : '<p class="hint">Inga ändringar inlagda ännu.</p>';
+}
+$('#thist').addEventListener('click', async e => {
+  const b = e.target.closest('[data-dt]'); if (!b || !confirm('Ta bort den här raden?')) return;
+  await sb.from('loan_terms').delete().eq('id', +b.dataset.dt); await loadTerms(); renderLoans();
+});
 $('#addloan').onclick = async () => {
   const name = prompt('Namn på lånet:'); if (!name || !name.trim()) return;
   const { error } = await sb.from('loans').insert({ name: name.trim(), balance: 0, sort: Math.max(0, ...loans.map(l => l.sort)) + 1 });
@@ -318,7 +371,7 @@ $('#addloan').onclick = async () => {
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
   $('#lop').classList.toggle('hide', b.dataset.t !== 'lop'); $('#lan').classList.toggle('hide', b.dataset.t !== 'lan');
-  $('#yr').classList.toggle('hide', b.dataset.t !== 'lop'); $('#mm').classList.toggle('hide', b.dataset.t !== 'lop'); $('#cp').classList.toggle('hide', b.dataset.t !== 'lop');
+  $('#mm').classList.toggle('hide', b.dataset.t !== 'lop'); $('#cp').classList.toggle('hide', b.dataset.t !== 'lop');
 });
 
 /* ---------- Realtid ---------- */
@@ -341,6 +394,7 @@ function subscribe(){
       if (el && el !== document.activeElement) el.value = ient[key] ?? '';
       updateTotals();
     })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'loan_terms' }, async () => { if (!document.activeElement.closest('#ltbl')) { await loadTerms(); renderLoans(); } })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'income_rows' }, async () => { if (!document.activeElement.closest('#tbl')) { await loadStatic(); renderTable(); } })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'expense_rows' }, async () => { if (!document.activeElement.closest('#tbl')) { await loadStatic(); renderTable(); } })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'categories' }, async () => { if (!document.activeElement.closest('#tbl')) { await loadStatic(); renderTable(); } })
