@@ -51,8 +51,10 @@ td.addr{text-align:left}td.addr button{border:none;background:none;color:var(--a
   .loans tr{display:block;padding:8px 10px;border-bottom:8px solid var(--bg)}
   .loans td,.loans td:first-child{display:flex;justify-content:space-between;align-items:center;border:none;position:static;max-width:none;background:transparent;padding:3px 0}
   .loans td[data-label]::before{content:attr(data-label);color:var(--mut)}
-  .loans td input,.loans td input.nm,.loans td input[type=date]{width:55%;font-size:16px;border-color:var(--line)}
-  .loans td input.nm{width:100%;font-weight:600}
+  .loans td input,.loans td input.nm,.loans td input[type=date]{width:110px;font-size:16px;padding:3px 6px;border-color:var(--line)}
+  .loans td input[type=date]{width:130px}
+  .loans td input.nm{width:100%;font-weight:600;text-align:left}
+  .loans tr{padding:6px 10px}.loans td{padding:1px 0}
   .loans tr.tot td{position:static}
 }
 </style>
