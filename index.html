@@ -271,17 +271,23 @@ function termAt(id, y, m){
   const l = loans.find(x => x.id === id) || {}; return { a: n(l.monthly_amortization), r: n(l.interest_rate) };
 }
 const nowK = () => { const n = new Date(); return n.getFullYear() * 12 + n.getMonth() + 1; };
-function amt(l, y, m){
-  const a = termAt(l.id, y, m).a || 0;
-  if (l.expense_row_id) { const p = pay[l.expense_row_id + '-' + y + '-' + m]; return p ? (a || p) : (y * 12 + m > nowK() ? a : 0); }
-  return a;
+function stepFwd(l, prev, y, m){
+  const t = termAt(l.id, y, m), a = t.a || 0, r = (t.r || 0) / 1200, p = l.expense_row_id ? (pay[l.expense_row_id + '-' + y + '-' + m] || 0) : 0;
+  if (a) return (!l.expense_row_id || p || y * 12 + m > nowK()) ? prev - a : prev;
+  return p ? prev - Math.max(0, p - prev * r) : prev;   // betalning minus ränta = amortering
+}
+function stepBack(l, next, y, m){
+  const t = termAt(l.id, y, m), a = t.a || 0, r = (t.r || 0) / 1200, p = l.expense_row_id ? (pay[l.expense_row_id + '-' + y + '-' + m] || 0) : 0;
+  if (a) return (!l.expense_row_id || p || y * 12 + m > nowK()) ? next + a : next;
+  if (!p) return next;
+  const x = (next + p) / (1 + r); return p - x * r < 0 ? next : x;
 }
 function balAt(l, y, m){
   const b = new Date(l.balance_date), bk = b.getFullYear() * 12 + b.getMonth() + 1, k = y * 12 + m;
   const ym = j => [Math.floor((j - 1) / 12), ((j - 1) % 12) + 1];
   let bal = +l.balance;
-  for (let j = bk + 1; j <= k; j++) bal -= amt(l, ...ym(j));
-  for (let j = k + 1; j <= bk; j++) bal += amt(l, ...ym(j));
+  for (let j = bk + 1; j <= k; j++) bal = Math.max(0, stepFwd(l, bal, ...ym(j)));
+  for (let j = bk; j > k; j--) bal = stepBack(l, bal, ...ym(j));
   return Math.max(0, bal);
 }
 function cur(l){ const n = new Date(); return balAt(l, n.getFullYear(), n.getMonth() + 1); }
