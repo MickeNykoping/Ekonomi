@@ -283,14 +283,14 @@ function stepBack(l, next, y, m){
   const x = (next + p) / (1 + r); return p - x * r < 0 ? next : x;
 }
 function balAt(l, y, m){
-  const b = new Date(l.balance_date), bk = b.getFullYear() * 12 + b.getMonth() + 1, k = y * 12 + m;
+  const b = new Date(l.balance_date), bk = b.getFullYear() * 12 + b.getMonth() + 1 - (b.getDate() < 28 ? 1 : 0), k = y * 12 + m;  // saldo före månadens betalning om det togs före den 28:e
   const ym = j => [Math.floor((j - 1) / 12), ((j - 1) % 12) + 1];
   let bal = +l.balance;
   for (let j = bk + 1; j <= k; j++) bal = Math.max(0, stepFwd(l, bal, ...ym(j)));
   for (let j = bk; j > k; j--) bal = stepBack(l, bal, ...ym(j));
   return Math.max(0, bal);
 }
-function cur(l){ const n = new Date(); return balAt(l, n.getFullYear(), n.getMonth() + 1); }
+function cur(l){ const n = new Date(); let y = n.getFullYear(), m = n.getMonth() + 1; if (n.getDate() < 28) { m--; if (m < 1) { m = 12; y--; } } return balAt(l, y, m); }
 function renderLoans(){
   let h = '<thead><tr><th>Lån</th><th>Saldo</th><th>Saldo avser datum</th><th>Amortering/mån</th><th>Ränta %</th><th>Saldo idag</th><th>Ränta/mån</th><th>Sänkt sedan saldo</th><th>Kopplad utgift</th></tr></thead><tbody>';
   for (const l of loans) {
