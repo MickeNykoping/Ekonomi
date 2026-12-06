@@ -37,6 +37,24 @@ td.addr{text-align:left}td.addr button{border:none;background:none;color:var(--a
 .loans td input{width:110px}.loans td input[type=date]{width:140px}.loans td input.nm{width:150px;text-align:left}
 .hint{color:var(--mut);font-size:13px;margin:10px 2px}
 .hide{display:none}
+#mm{display:none}
+@media(max-width:700px){
+  #mm{display:inline-block}#mm.hide{display:none}
+  main{padding:8px}
+  header{padding:8px 10px;gap:8px}header h1{font-size:16px}
+  #tbl [data-col]{display:none}#tbl [data-col].sel{display:table-cell}
+  td:first-child,th:first-child{min-width:0;max-width:46vw;white-space:normal}
+  td input{width:90px;font-size:16px;padding:8px 6px}
+  td.addr button{padding:6px 12px}
+  .wrap{max-height:none}
+  .loans thead{display:none}
+  .loans tr{display:block;padding:8px 10px;border-bottom:8px solid var(--bg)}
+  .loans td,.loans td:first-child{display:flex;justify-content:space-between;align-items:center;border:none;position:static;max-width:none;background:transparent;padding:3px 0}
+  .loans td[data-label]::before{content:attr(data-label);color:var(--mut)}
+  .loans td input,.loans td input.nm,.loans td input[type=date]{width:55%;font-size:16px;border-color:var(--line)}
+  .loans td input.nm{width:100%;font-weight:600}
+  .loans tr.tot td{position:static}
+}
 </style>
 </head>
 <body>
@@ -53,7 +71,7 @@ td.addr{text-align:left}td.addr button{border:none;background:none;color:var(--a
     <h1>Hembudget</h1>
     <button class="tab on" data-t="lop">Löpande</button>
     <button class="tab" data-t="lan">Lån</button>
-    <select id="yr"></select>
+    <select id="yr"></select><select id="mm"></select>
     <span class="sp"></span><span id="st"></span>
     <button id="out">Logga ut</button>
   </header>
@@ -123,18 +141,18 @@ async function loadEntries(){
 
 /* ---------- Löpande ---------- */
 function renderTable(){
-  let h = '<thead><tr><th>Utgift</th>' + MN.map(m => `<th>${m}</th>`).join('') + '<th>Summa/år</th></tr></thead><tbody>';
+  let h = '<thead><tr><th>Utgift</th>' + MN.map((m,i) => `<th data-col="${i+1}">${m}</th>`).join('') + '<th>Summa/år</th></tr></thead><tbody>';
   for (const c of cats) {
-    h += `<tr class="cat" data-c="${c.id}"><td>${esc(c.name)}</td>` + MN.map((_, i) => `<td class="cs" data-cm="${i+1}"></td>`).join('') + '<td class="cs" data-ct></td></tr>';
+    h += `<tr class="cat" data-c="${c.id}"><td>${esc(c.name)}</td>` + MN.map((_, i) => `<td class="cs" data-col="${i+1}" data-cm="${i+1}"></td>`).join('') + '<td class="cs" data-ct></td></tr>';
     for (const r of rows.filter(r => r.category_id === c.id)) {
       h += `<tr data-r="${r.id}"><td class="n">${esc(r.name)}</td>`;
-      for (let m = 1; m <= 12; m++) { const v = ent[r.id + '-' + m]; h += `<td><input inputmode="decimal" data-r="${r.id}" data-m="${m}" value="${v === undefined ? '' : v}"></td>`; }
+      for (let m = 1; m <= 12; m++) { const v = ent[r.id + '-' + m]; h += `<td data-col="${m}"><input inputmode="decimal" data-r="${r.id}" data-m="${m}" value="${v === undefined ? '' : v}"></td>`; }
       h += '<td class="rt"></td></tr>';
     }
-    h += `<tr><td class="addr" colspan="14"><button data-add="${c.id}">+ Lägg till utgift</button></td></tr>`;
+    h += `<tr><td class="addr"><button data-add="${c.id}">+ Lägg till utgift</button></td></tr>`;
   }
-  h += '<tr class="tot"><td>Summa</td>' + MN.map((_, i) => `<td data-tm="${i+1}"></td>`).join('') + '<td data-ty></td></tr></tbody>';
-  $('#tbl').innerHTML = h; updateTotals();
+  h += '<tr class="tot"><td>Summa</td>' + MN.map((_, i) => `<td data-col="${i+1}" data-tm="${i+1}"></td>`).join('') + '<td data-ty></td></tr></tbody>';
+  $('#tbl').innerHTML = h; updateTotals(); applyMonth();
 }
 function updateTotals(){
   const rm = {}, cm = {}, tm = {}; let ty = 0;
@@ -172,6 +190,12 @@ $('#tbl').addEventListener('click', async e => {
   if (error) { status(error.message.includes('duplicate') ? 'Namnet finns redan' : error.message, true); return; }
   await loadStatic(); renderTable();
 });
+function applyMonth(){
+  const m = $('#mm').value;
+  document.querySelectorAll('#tbl [data-col]').forEach(c => c.classList.toggle('sel', c.dataset.col === m));
+}
+$('#mm').onchange = applyMonth;
+MN.forEach((n, i) => $('#mm').add(new Option(n, i + 1, false, i === new Date().getMonth())));
 $('#yr').onchange = async e => { year = +e.target.value; await loadEntries(); renderTable(); };
 
 /* ---------- Lån ---------- */
@@ -186,11 +210,11 @@ function renderLoans(){
   let h = '<thead><tr><th>Lån</th><th>Saldo</th><th>Saldo avser datum</th><th>Amortering/mån</th><th>Ränta %</th><th>Saldo idag</th><th>Ränta/mån</th></tr></thead><tbody>';
   for (const l of loans) {
     h += `<tr data-l="${l.id}"><td><input class="nm" data-f="name" value="${esc(l.name)}"></td>
-      <td><input inputmode="decimal" data-f="balance" value="${l.balance}"></td>
-      <td><input type="date" data-f="balance_date" value="${l.balance_date}"></td>
-      <td><input inputmode="decimal" data-f="monthly_amortization" value="${l.monthly_amortization ?? ''}"></td>
-      <td><input inputmode="decimal" data-f="interest_rate" value="${l.interest_rate ?? ''}"></td>
-      <td class="cs" data-now></td><td data-int></td></tr>`;
+      <td data-label="Saldo"><input inputmode="decimal" data-f="balance" value="${l.balance}"></td>
+      <td data-label="Saldo avser datum"><input type="date" data-f="balance_date" value="${l.balance_date}"></td>
+      <td data-label="Amortering/mån"><input inputmode="decimal" data-f="monthly_amortization" value="${l.monthly_amortization ?? ''}"></td>
+      <td data-label="Ränta %"><input inputmode="decimal" data-f="interest_rate" value="${l.interest_rate ?? ''}"></td>
+      <td class="cs" data-label="Saldo idag" data-now></td><td data-label="Ränta/mån" data-int></td></tr>`;
   }
   h += '<tr class="tot"><td>Skulder totalt</td><td></td><td></td><td></td><td></td><td data-lt></td><td data-li></td></tr></tbody>';
   $('#ltbl').innerHTML = h; updateLoanTotals();
@@ -230,7 +254,7 @@ $('#addloan').onclick = async () => {
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
   $('#lop').classList.toggle('hide', b.dataset.t !== 'lop'); $('#lan').classList.toggle('hide', b.dataset.t !== 'lan');
-  $('#yr').classList.toggle('hide', b.dataset.t !== 'lop');
+  $('#yr').classList.toggle('hide', b.dataset.t !== 'lop'); $('#mm').classList.toggle('hide', b.dataset.t !== 'lop' || innerWidth > 700);
 });
 
 /* ---------- Realtid ---------- */
