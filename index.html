@@ -292,7 +292,7 @@ function balAt(l, y, m){
 }
 function cur(l){ const n = new Date(); let y = n.getFullYear(), m = n.getMonth() + 1; if (n.getDate() < 28) { m--; if (m < 1) { m = 12; y--; } } return balAt(l, y, m); }
 function renderLoans(){
-  let h = '<thead><tr><th>Lån</th><th>Saldo</th><th>Saldo avser datum</th><th>Amortering/mån</th><th>Ränta %</th><th>Saldo idag</th><th>Ränta/mån</th><th>Sänkt sedan saldo</th><th>Kopplad utgift</th></tr></thead><tbody>';
+  let h = '<thead><tr><th>Lån</th><th>Saldo</th><th>Saldo avser datum</th><th>Amortering/mån</th><th>Ränta %</th><th>Saldo idag</th><th>Ränta/mån</th><th>Totalt/mån</th><th>Kopplad utgift</th></tr></thead><tbody>';
   for (const l of loans) {
     const eff = termAt(l.id, new Date().getFullYear(), new Date().getMonth() + 1);
     const opts = '<option value="">–</option>' + rows.map(r => `<option value="${r.id}"${r.id == l.expense_row_id ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
@@ -301,10 +301,16 @@ function renderLoans(){
       <td data-label="Saldo avser datum"><input type="date" data-f="balance_date" value="${l.balance_date}"></td>
       <td data-label="Amortering/mån"><input inputmode="decimal" data-f="monthly_amortization" value="${eff.a ?? ''}"></td>
       <td data-label="Ränta %"><input inputmode="decimal" data-f="interest_rate" value="${eff.r ?? ''}"></td>
-      <td class="cs" data-label="Saldo idag" data-now></td><td data-label="Ränta/mån" data-int></td><td data-label="Sänkt sedan saldo" data-chg></td><td data-label="Kopplad utgift"><select data-f="expense_row_id">${opts}</select></td></tr>`;
+      <td class="cs" data-label="Saldo idag" data-now></td><td data-label="Ränta/mån" data-int></td><td data-label="Totalt/mån" data-chg></td><td data-label="Kopplad utgift"><select data-f="expense_row_id">${opts}</select></td></tr>`;
   }
   h += '<tr class="tot"><td>Skulder totalt</td><td></td><td></td><td></td><td></td><td data-lt></td><td data-li></td><td data-lc></td><td></td></tr></tbody>';
   $('#ltbl').innerHTML = h; updateLoanTotals();
+}
+function totM(l, i){   // amortering + ränta per månad (utan fast amortering: senaste betalningen i Löpande)
+  const d = new Date(); let y = d.getFullYear(), m = d.getMonth() + 1; const a = termAt(l.id, y, m).a || 0;
+  if (a) return a + i;
+  if (l.expense_row_id) for (let n = 0; n < 12; n++) { const p = pay[l.expense_row_id + '-' + y + '-' + m]; if (p) return p; if (--m < 1) { m = 12; y--; } }
+  return i;
 }
 function updateLoanTotals(){
   if (!$('[data-lt]')) return;
@@ -313,7 +319,7 @@ function updateLoanTotals(){
     const l = loans.find(x => x.id == tr.dataset.l); if (!l) return;
     const n = cur(l), rt = termAt(l.id, new Date().getFullYear(), new Date().getMonth() + 1).r, i = rt ? n * rt / 1200 : 0;
     tr.querySelector('[data-now]').textContent = fmt(n); tr.querySelector('[data-int]').textContent = i ? fmt(i) : '';
-    tr.querySelector('[data-chg]').textContent = n !== +l.balance ? fmt(n - l.balance) : ''; tc += n - l.balance; t += n; it += i;
+    const tt = totM(l, i); tr.querySelector('[data-chg]').textContent = tt ? fmt(tt) : ''; tc += tt; t += n; it += i;
   });
   $('[data-lt]').textContent = fmt(t); $('[data-li]').textContent = it ? fmt(it) : ''; $('[data-lc]').textContent = tc ? fmt(tc) : ''; renderDev();
 }
