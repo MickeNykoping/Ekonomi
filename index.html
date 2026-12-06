@@ -13,7 +13,7 @@
 body{margin:0;font:15px/1.4 'Plus Jakarta Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums;background:var(--bg);color:var(--tx)}
 header{display:flex;gap:12px;align-items:center;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
 header h1{font-size:18px;margin:0 8px 0 0}
-.tab,button,select{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+.tab,button,select{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 12px;cursor:pointer}
 .tab.on{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
 .sp{flex:1}#st{color:var(--mut);font-size:13px}#st.err{color:var(--err)}
 main{padding:12px 16px}
@@ -21,7 +21,7 @@ main{padding:12px 16px}
 table{border-collapse:separate;border-spacing:0;width:100%}
 th,td{padding:2px 6px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:right}
 th{position:sticky;top:0;background:var(--card);z-index:2;font-weight:600;padding:8px 6px}
-td:first-child,th:first-child{position:sticky;left:0;text-align:left;background:var(--card);z-index:1;min-width:170px}
+td:first-child,th:first-child{position:sticky;left:0;text-align:left;background:var(--card);z-index:1;min-width:150px}
 th:first-child{z-index:3}
 tr.cat td{background:var(--cat);font-weight:600}
 tr.cat td:first-child{background:var(--cat)}
@@ -66,12 +66,10 @@ tr.tot0 td{background:var(--tot);color:var(--totx);font-weight:700}
 }
 header{box-shadow:0 1px 10px rgba(30,45,40,.06);border-bottom-color:transparent}
 header h1{font-weight:700;letter-spacing:-.01em}
-.tab,button,select{border-radius:10px}
 .wrap{border-radius:16px;border-color:transparent;box-shadow:0 2px 16px rgba(30,45,40,.08)}
 th{font-weight:600;color:var(--mut);font-size:13px}
 th.now{color:var(--acc)}
 th.now,td.now{background-image:linear-gradient(var(--nowbg),var(--nowbg))}
-td input:focus{border-color:var(--acc)}
 #login{border-radius:18px;box-shadow:0 6px 28px rgba(30,45,40,.12);border-color:transparent}
 #nav{display:contents}
 @media(max-width:700px){
@@ -84,6 +82,39 @@ td input:focus{border-color:var(--acc)}
 .dx{font-size:11px;border:none;background:none;color:var(--mut);padding:0 0 0 8px;opacity:.35;cursor:pointer}
 tr:hover .dx{opacity:1}
 @media(max-width:700px){#mm{display:inline-block}#mm.hide{display:none}}
+.ov{--exp:#d9825b;--c1:#2f7d6d;--c2:#e0a94a;--c3:#6b8fd6;--c4:#b48ad0}
+@media(prefers-color-scheme:dark){.ov{--exp:#f0a07c;--c1:#5fc0a8;--c2:#e8be6a;--c3:#8fb0ec;--c4:#c9a6e0}}
+#ov{max-width:1100px;margin:0 auto}
+.ov-head h2{margin:4px 2px 2px;font-size:22px;font-weight:700;letter-spacing:-.01em}
+.ov-date{color:var(--mut);font-size:14px;margin:0 2px 14px}
+.qa{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.qa button{background:var(--acc);color:var(--onacc);border:none;padding:10px 16px;font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:12px}
+.row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;margin-bottom:12px}
+.card{background:var(--card);border-radius:16px;box-shadow:0 2px 16px rgba(30,45,40,.08);padding:14px 16px;min-width:0}
+.card h3{margin:0 0 8px;font-size:14px;color:var(--mut);font-weight:600}
+.kc span{display:block;color:var(--mut);font-size:13px;font-weight:600}
+.kc b{display:block;font-size:24px;margin:4px 0 2px;font-weight:700}
+.kc small{color:var(--mut);font-size:12px}
+.kc.pos b{color:var(--acc)}.kc.neg b{color:var(--err)}.kc.exp b{color:var(--exp)}
+.chart{width:100%;height:auto;display:block}
+.chart .ax{fill:var(--mut);font-size:11px}
+.chart .hl{fill:var(--nowbg)}
+.chart .big{fill:var(--tx);font-size:14px;font-weight:700}
+.lgd{color:var(--mut);font-size:12px;margin:-2px 0 6px}
+.lgd i{width:10px;height:10px;border-radius:3px;display:inline-block;margin:0 6px 0 12px}
+.lgd i:first-child{margin-left:0}
+.ring{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.ring svg{width:150px;height:150px;flex:0 0 auto}
+.leg div{display:flex;gap:8px;align-items:center;margin:5px 0;font-size:14px}
+.leg i{width:10px;height:10px;border-radius:3px;display:inline-block;flex:0 0 auto}
+.leg span{margin-left:auto;padding-left:12px;color:var(--mut);white-space:nowrap}
+.todo{margin:0;padding:0;list-style:none}
+.todo li{padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.todo li:last-child{border:none}
+.ok{color:var(--acc);margin:0}
+.muted{color:var(--mut);font-size:13px;margin:6px 2px 0}
+@media(max-width:700px){.row{grid-template-columns:1fr}.cards{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -98,13 +129,14 @@ tr:hover .dx{opacity:1}
 <div id="app" class="hide">
   <header>
     <h1>🏡 Hembudget</h1>
-    <nav id="nav"><button class="tab on" data-t="lop">🧾 Löpande</button><button class="tab" data-t="lan">🏦 Lån</button></nav>
-    <select id="yr"></select><select id="mm"></select><button id="cp" title="Fyller tomma rutor i vald månad med förra månadens belopp">Kopiera förra månaden</button>
+    <nav id="nav"><button class="tab on" data-t="ov">🏠 Översikt</button><button class="tab" data-t="lop">🧾 Löpande</button><button class="tab" data-t="lan">🏦 Lån</button></nav>
+    <select id="yr"></select><select id="mm" class="hide"></select><button id="cp" class="hide" title="Fyller tomma rutor i vald månad med förra månadens belopp">Kopiera förra månaden</button>
     <span class="sp"></span><span id="st"></span>
     <button id="out">Logga ut</button>
   </header>
   <main>
-    <div id="lop"><div class="wrap"><table id="tbl"></table></div></div>
+    <div id="ov"></div>
+    <div id="lop" class="hide"><div class="wrap"><table id="tbl"></table></div></div>
     <div id="lan" class="hide">
       <div class="stp"><button id="mprev" title="Föregående månad">◀</button><b id="mlab"></b><button id="mnext" title="Nästa månad">▶</button><button id="mnow">Idag</button></div>
       <div class="wrap"><table id="ltbl" class="loans"></table></div>
@@ -156,6 +188,12 @@ $('#out').onclick = () => sb.auth.signOut();
 /* ---------- Start och data ---------- */
 async function start(){
   $('#login').classList.add('hide'); $('#app').classList.remove('hide');
+  const { data: { session: s } } = await sb.auth.getSession();
+  const u = (s && s.user) || {}, md = u.user_metadata || {};
+  const first = md.first_name || (md.full_name || md.name || '').split(' ')[0] || (u.email || '').split(/[@._-]/)[0] || '';
+  NAME = first ? first.charAt(0).toUpperCase() + first.slice(1) : 'där';
+  welcome = true; clearTimeout(welcomeT);
+  welcomeT = setTimeout(() => { welcome = false; renderOverview(); }, 8000);
   const y = new Date().getFullYear(); $('#yr').innerHTML = '';
   for (let i = 2025; i <= y + 1; i++) $('#yr').add(new Option(i, i, false, i === year));
   await loadStatic(); await loadEntries(); renderTable(); renderLoans();
@@ -224,6 +262,7 @@ function updateTotals(){
   });
   document.querySelectorAll('[data-tm]').forEach(td => td.textContent = fmt(tm[td.dataset.tm] || 0));
   const t = document.querySelector('[data-ty]'); if (t) t.textContent = fmt(ty);
+  renderOverview();
   const im = {}, rowI = {}; let iy = 0;
   const tax = {}; inc.forEach(r => tax[r.id] = r.tax_rate == null ? 0 : +r.tax_rate);
   for (const k in ient) { const [id, m] = k.split('-'), v = ient[k] * (1 - (tax[id] || 0) / 100); im[m] = (im[m] || 0) + v; rowI[id] = (rowI[id] || 0) + v; iy += v; }
@@ -387,7 +426,7 @@ function updateLoanTotals(){
     tr.querySelector('[data-now]').textContent = fmt(n); tr.querySelector('[data-int]').textContent = i ? fmt(i) : '';
     const tt = totM(l, i, vyy, vmm); tr.querySelector('[data-chg]').textContent = tt ? fmt(tt) : ''; tc += tt; t += n; it += i;
   });
-  $('[data-lt]').textContent = fmt(t); $('[data-li]').textContent = it ? fmt(it) : ''; $('[data-lc]').textContent = tc ? fmt(tc) : ''; renderDev();
+  $('[data-lt]').textContent = fmt(t); $('[data-li]').textContent = it ? fmt(it) : ''; $('[data-lc]').textContent = tc ? fmt(tc) : ''; renderDev(); renderOverview();
 }
 $('#ltbl').addEventListener('change', async e => {
   const el = e.target, f = el.dataset.f, l = loans.find(x => x.id == el.closest('tr').dataset.l); if (!f || !l) return;
@@ -470,10 +509,140 @@ $('#mnext').onclick = () => { const [y, m] = viewYM(); setView(y, m + 1); };
 $('#mnow').onclick = async () => { const [y, m] = nowYM(); await setView(y, m); vy = vm = null; updateLoanTotals(); };
 
 /* ---------- Flikar ---------- */
-document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
-  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
-  $('#lop').classList.toggle('hide', b.dataset.t !== 'lop'); $('#lan').classList.toggle('hide', b.dataset.t !== 'lan');
-  $('#mm').classList.toggle('hide', b.dataset.t !== 'lop'); $('#cp').classList.toggle('hide', b.dataset.t !== 'lop');
+function showTab(t){
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.t === t));
+  ['ov', 'lop', 'lan'].forEach(id => $('#' + id).classList.toggle('hide', id !== t));
+  const lop = t === 'lop'; $('#mm').classList.toggle('hide', !lop); $('#cp').classList.toggle('hide', !lop);
+}
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.t));
+
+/* ---------- Översikt ---------- */
+let NAME = 'där', welcome = false, welcomeT = null;
+const DAY = 864e5, GROUPS = ['Huset', 'Bil', 'Försäkringar', 'Övrigt'];
+const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const parseD = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const fdate = s => parseD(s).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' });
+const grp = name => { const n = (name || '').toLowerCase(); if (n.includes('försäk')) return 'Försäkringar'; if (n.includes('hus')) return 'Huset'; if (n.includes('bil')) return 'Bil'; return 'Övrigt'; };
+
+function renderOverview(){
+  const el = $('#ov'); if (!el) return;
+  const now = new Date(), ny = now.getFullYear(), nm = now.getMonth() + 1, isCur = year === ny;
+  const M = isCur ? nm : 12, actualTo = year < ny ? 12 : year > ny ? 0 : nm;
+  const vrows = rows.filter(vis);
+  const expM = m => vrows.reduce((s, r) => s + (ent[r.id + '-' + m] || 0), 0);
+  const incM = m => inc.reduce((s, r) => s + (ient[r.id + '-' + m] || 0), 0);
+
+  /* Månadens kort */
+  const income = incM(M), exp = expM(M), left = income - exp;
+  const pm = M === 1 ? 12 : M - 1, py = M === 1 ? year - 1 : year;
+  let todo = 0;   // belopp från förra månaden som ännu inte är inlagda denna månad
+  for (const r of vrows) { const p = pay[r.id + '-' + py + '-' + pm]; if (p !== undefined && ent[r.id + '-' + M] === undefined) todo += p; }
+
+  /* Skuld */
+  const debtNow = loans.reduce((s, l) => s + cur(l), 0);
+  const debtStart = loans.reduce((s, l) => s + balAt(l, ny - 1, 12), 0);
+  const drop = debtStart - debtNow;
+
+  /* Stapeldiagram */
+  const W = 640, H = 220, pl = 48, pt = 12, pb = 26, ph = H - pt - pb, cw = (W - pl) / 12;
+  const bars = [];
+  for (let m = 1; m <= 12; m++) bars.push({ i: incM(m), e: expM(m) });
+  const mxB = Math.max(1, ...bars.map(b => Math.max(b.i, b.e)));
+  const yB = v => pt + ph - (v / mxB) * ph;
+  let bs = `<svg viewBox="0 0 ${W} ${H}" class="chart">`;
+  bars.forEach((b, k) => {
+    const x0 = pl + k * cw;
+    if (k + 1 === M) bs += `<rect class="hl" x="${x0 + 2}" y="${pt - 4}" width="${cw - 4}" height="${ph + 8}" rx="8"/>`;
+    bs += `<rect x="${x0 + cw * 0.16}" y="${yB(b.i)}" width="${cw * 0.32}" height="${(b.i / mxB) * ph}" rx="4" fill="var(--acc)"/>`;
+    bs += `<rect x="${x0 + cw * 0.52}" y="${yB(b.e)}" width="${cw * 0.32}" height="${(b.e / mxB) * ph}" rx="4" fill="var(--exp)"/>`;
+    bs += `<text class="ax" x="${x0 + cw / 2}" y="${H - 6}" text-anchor="middle">${MN[k]}</text>`;
+  });
+  bs += `<text class="ax" x="4" y="${pt + 10}">${fmt(mxB)}</text><text class="ax" x="4" y="${pt + ph}">0</text></svg>`;
+
+  /* Ringdiagram: hittills i år (eller hela valt år) */
+  const gsum = Object.fromEntries(GROUPS.map(g => [g, 0])); let gt = 0;
+  for (const r of vrows) {
+    const g = grp((cats.find(c => c.id === r.category_id) || {}).name);
+    for (let m = 1; m <= M; m++) { const v = ent[r.id + '-' + m] || 0; gsum[g] += v; gt += v; }
+  }
+  const C = 2 * Math.PI * 56; let off = 0;
+  const shares = GROUPS.map((g, i) => ({ g, v: gsum[g], c: `var(--c${i + 1})` }));
+  let ring = `<svg viewBox="0 0 140 140" class="chart"><circle cx="70" cy="70" r="56" fill="none" stroke="var(--line)" stroke-width="22"/>`;
+  for (const s of shares) {
+    if (!s.v || !gt) continue;
+    const f = (s.v / gt) * C;
+    ring += `<circle cx="70" cy="70" r="56" fill="none" stroke-width="22" style="stroke:${s.c}" stroke-dasharray="${f} ${C - f}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)"/>`;
+    off += f;
+  }
+  ring += `<text class="big" x="70" y="75" text-anchor="middle">${fmt(gt)}</text></svg>`;
+  const legend = shares.map(s => `<div><i style="background:${s.c}"></i>${s.g}<span>${fmt(s.v)} kr · ${gt ? Math.round((s.v / gt) * 100) : 0} %</span></div>`).join('');
+
+  /* Linjediagram: lånens totala saldo per månad, streckat = prognos */
+  const tot = Array.from({ length: 13 }, (_, m) => m ? loans.reduce((s, l) => s + balAt(l, year, m), 0) : 0);
+  const mxL = Math.max(1, ...tot);
+  const yL = v => pt + ph - (v / mxL) * ph, px = m => pl + (m - 0.5) * cw;
+  const solid = [], dash = [];
+  for (let m = 1; m <= 12; m++) {
+    const p = `${px(m)},${yL(tot[m])}`;
+    if (m <= actualTo) solid.push(p);
+    else { if (m === actualTo + 1 && actualTo >= 1) dash.push(`${px(actualTo)},${yL(tot[actualTo])}`); dash.push(p); }
+  }
+  if (actualTo === 0 && dash.length === 0) dash.push(`${px(1)},${yL(tot[1])}`);
+  let lsvg = `<svg viewBox="0 0 ${W} ${H}" class="chart">`;
+  for (let m = 1; m <= 12; m++) {
+    lsvg += `<text class="ax" x="${px(m)}" y="${H - 6}" text-anchor="middle">${MN[m - 1]}</text>`;
+  }
+  if (solid.length > 1) lsvg += `<polyline points="${solid.join(' ')}" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round"/>`;
+  if (dash.length > 1) lsvg += `<polyline points="${dash.join(' ')}" fill="none" stroke="var(--acc)" stroke-width="3" stroke-dasharray="6 6" stroke-linejoin="round" opacity=".7"/>`;
+  lsvg += `<text class="ax" x="4" y="${pt + 10}">${fmt(mxL)}</text><text class="ax" x="${px(12)}" y="${yL(tot[12]) - 10}" text-anchor="end">Prognos slut ${year}: ${fmt(tot[12])} kr</text></svg>`;
+
+  /* Att göra: påminnelser som räknas ut */
+  const now90 = iso(new Date(now.getTime() + 90 * DAY)), today = iso(now), todos = [];
+  for (const l of loans) if (l.balance_date && now - parseD(l.balance_date) > 30 * DAY) todos.push(`Saldot på ${esc(l.name)} är äldre än 30 dagar (${fdate(l.balance_date)})`);
+  for (const t of terms) if (t.valid_from > today && t.valid_from <= now90) {
+    const l = loans.find(x => x.id === t.loan_id), d = [];
+    if (t.interest_rate != null) d.push('ränta ' + t.interest_rate + ' %');
+    if (t.amortization != null) d.push('amortering ' + t.amortization + ' kr/mån');
+    todos.push(`${esc(l ? l.name : 'Lån')}: ${d.join(', ')} ändras ${fdate(t.valid_from)}`);
+  }
+  if (isCur && now.getDate() >= 25 && !incM(nm)) todos.push(`Lönen för ${MF[nm - 1]} är inte inlagd`);
+
+  const hi = now.getHours() < 10 ? 'God morgon' : now.getHours() < 18 ? 'God dag' : 'God kväll';
+  let dtxt = now.toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' });
+  dtxt = dtxt.charAt(0).toUpperCase() + dtxt.slice(1);
+  const mon = MF[M - 1];
+
+  el.innerHTML = `
+    <div class="ov-head"><h2>${welcome ? 'Välkommen, ' + esc(NAME) + '!' : hi + ', ' + esc(NAME)}</h2><div class="ov-date">${dtxt}</div></div>
+    <div class="qa">
+      <button data-qa="lon">+ Lägg in lön</button>
+      <button data-qa="cp">Kopiera förra månaden</button>
+      <button data-qa="skuld">Uppdatera lånesaldo</button>
+    </div>
+    <div class="cards">
+      <div class="card kc pos"><span>Inkomster · ${mon}</span><b>${fmt(income)} kr</b><small>${income ? 'Inlagt för månaden' : 'Inget inlagt ännu'}</small></div>
+      <div class="card kc exp"><span>Utgifter · ${mon}</span><b>${fmt(exp)} kr</b><small>Kvar att betala: ${fmt(todo)} kr</small></div>
+      <div class="card kc ${left >= 0 ? 'pos' : 'neg'}"><span>Blir över</span><b>${left < 0 ? '−' : ''}${fmt(Math.abs(left))} kr</b><small>${left >= 0 ? 'Det går ihop' : 'Mer ut än in'}</small></div>
+      <div class="card kc ${drop >= 0 ? 'pos' : 'neg'}"><span>Skulder totalt</span><b>${fmt(debtNow)} kr</b><small>${drop >= 0 ? `Sjunkit med ${fmt(drop)} kr sedan årsskiftet` : `Ökat med ${fmt(-drop)} kr sedan årsskiftet`}</small></div>
+    </div>
+    <div class="row">
+      <div class="card"><h3>Inkomster mot utgifter · ${year}</h3><div class="lgd"><i style="background:var(--acc)"></i>Inkomster<i style="background:var(--exp)"></i>Utgifter</div>${bs}</div>
+      <div class="card"><h3>Vart pengarna tar vägen · ${isCur ? 'hittills i år' : year}</h3><div class="ring">${ring}<div class="leg">${legend}</div></div></div>
+    </div>
+    <div class="row">
+      <div class="card"><h3>Lånen framåt · ${year}</h3>${loans.length ? lsvg : '<p class="muted">Inga lån inlagda.</p>'}<p class="muted">Streckad linje är prognos utifrån amorteringen.</p></div>
+      <div class="card"><h3>Att göra</h3>${todos.length ? `<ul class="todo">${todos.map(t => `<li>${t}</li>`).join('')}</ul>` : '<p class="ok">Inget att göra just nu ✓</p>'}</div>
+    </div>`;
+}
+
+$('#ov').addEventListener('click', async e => {
+  const b = e.target.closest('[data-qa]'); if (!b) return;
+  const ny = new Date().getFullYear(), nmNow = new Date().getMonth() + 1;
+  if (b.dataset.qa === 'skuld') { showTab('lan'); const f = document.querySelector('#ltbl [data-f=balance]'); if (f) f.focus(); return; }
+  if (year !== ny) { year = ny; $('#yr').value = ny; await loadEntries(); renderTable(); }
+  showTab('lop'); $('#mm').value = nmNow; applyMonth();
+  if (b.dataset.qa === 'cp') $('#cp').click();
+  else { const f = document.querySelector(`input[data-i][data-m="${nmNow}"]`); if (f) f.focus(); }
 });
 
 /* ---------- Realtid ---------- */
