@@ -80,6 +80,10 @@ td input:focus{border-color:var(--acc)}
   #nav .tab{flex:1;border:none;background:none;padding:11px 6px;font-weight:600;color:var(--mut);border-radius:12px}
   #nav .tab.on{background:var(--accs);color:var(--acc)}
 }
+#mm{display:none}
+.dx{font-size:11px;border:none;background:none;color:var(--mut);padding:0 0 0 8px;opacity:.35;cursor:pointer}
+tr:hover .dx{opacity:1}
+@media(max-width:700px){#mm{display:inline-block}#mm.hide{display:none}}
 </style>
 </head>
 <body>
@@ -128,6 +132,7 @@ const MN = ['Jan','Feb','Mar','Apr','Maj','Jun','Jul','Aug','Sep','Okt','Nov','D
 const fmt = n => Math.round(n).toLocaleString('sv-SE');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const parse = s => { s = String(s).replace(/\s/g,'').replace(',','.'); if (s==='') return null; const n = Number(s); return isNaN(n) ? NaN : n; };
+const vis = r => (r.first_year == null || year >= r.first_year) && (r.last_year == null || year <= r.last_year);
 let year = new Date().getFullYear(), cats = [], rows = [], ent = {}, pay = {}, inc = [], ient = {}, terms = [], loans = [], started = false;
 
 function status(t, err){ const e = $('#st'); e.textContent = t; e.className = err ? 'err' : ''; }
@@ -191,8 +196,8 @@ function renderTable(){
   h += '<tr><td class="addr"><button data-addinc="1">+ Lägg till inkomst</button></td></tr>';
   for (const c of cats) {
     h += `<tr class="cat" data-c="${c.id}"><td>${esc(c.name)}</td>` + MN.map((_, i) => `<td class="cs" data-col="${i+1}" data-cm="${i+1}"></td>`).join('') + '<td class="cs" data-ct></td></tr>';
-    for (const r of rows.filter(r => r.category_id === c.id)) {
-      h += `<tr data-r="${r.id}"><td class="n">${esc(r.name)}</td>`;
+    for (const r of rows.filter(r => r.category_id === c.id && vis(r))) {
+      h += `<tr data-r="${r.id}"><td class="n">${esc(r.name)}<button class="dx" data-del="${r.id}" title="Ta bort raden">✕</button></td>`;
       for (let m = 1; m <= 12; m++) { const v = ent[r.id + '-' + m]; h += `<td data-col="${m}"><input inputmode="decimal" data-r="${r.id}" data-m="${m}" value="${v === undefined ? '' : v}"></td>`; }
       h += '<td class="rt"></td></tr>';
     }
@@ -204,7 +209,7 @@ function renderTable(){
 }
 function updateTotals(){
   const rm = {}, cm = {}, tm = {}; let ty = 0;
-  const rowCat = {}; rows.forEach(r => rowCat[r.id] = r.category_id);
+  const rowCat = {}; rows.filter(vis).forEach(r => rowCat[r.id] = r.category_id);
   for (const k in ent) {
     const [r, m] = k.split('-').map(Number), v = ent[k], c = rowCat[r];
     if (c === undefined) continue;
@@ -266,11 +271,28 @@ $('#tbl').addEventListener('click', async e => {
     if (error) { status(error.message, true); return; }
     await loadStatic(); renderTable(); return;
   }
+  const db = e.target.closest('[data-del]');
+  if (db) {
+    const r = rows.find(x => x.id == db.dataset.del); if (!r) return;
+    const older = Object.keys(pay).some(k => { const [rid, y] = k.split('-'); return +rid === r.id && +y < year; });
+    let error;
+    if (!older) { if (!confirm(`Ta bort "${r.name}" helt? Alla belopp på raden försvinner.`)) return; ({ error } = await sb.from('expense_rows').delete().eq('id', r.id)); }
+    else { if (!confirm(`Ta bort "${r.name}" från ${year} och framåt? Tidigare år behålls.`)) return; ({ error } = await sb.from('expense_rows').update({ last_year: year - 1 }).eq('id', r.id)); }
+    if (error) { status('Kunde inte ta bort: ' + error.message, true); return; }
+    await loadStatic(); await loadEntries(); renderTable(); status('Borttagen ✓'); return;
+  }
   const b = e.target.closest('[data-add]'); if (!b) return;
   const name = prompt('Namn på ny utgift:'); if (!name || !name.trim()) return;
+  const ex = rows.find(r => r.name.toLowerCase() === name.trim().toLowerCase());
+  if (ex) {
+    if (vis(ex)) { status('Det finns redan en rad med det namnet', true); return; }
+    const { error } = await sb.from('expense_rows').update({ first_year: null, last_year: null, category_id: +b.dataset.add }).eq('id', ex.id);
+    if (error) { status(error.message, true); return; }
+    await loadStatic(); renderTable(); return;
+  }
   const sort = Math.max(0, ...rows.map(r => r.sort)) + 1;
-  const { error } = await sb.from('expense_rows').insert({ category_id: +b.dataset.add, name: name.trim(), sort });
-  if (error) { status(error.message.includes('duplicate') ? 'Namnet finns redan' : error.message, true); return; }
+  const { error } = await sb.from('expense_rows').insert({ category_id: +b.dataset.add, name: name.trim(), sort, first_year: year });
+  if (error) { status(error.message, true); return; }
   await loadStatic(); renderTable();
 });
 function markNow(){
@@ -283,8 +305,10 @@ function applyMonth(){
 }
 $('#mm').onchange = applyMonth;
 $('#cp').onclick = async () => {
-  const m = +$('#mm').value, pm = m === 1 ? 12 : m - 1, py = m === 1 ? year - 1 : year, er = [], ir = [], pinc = {};
-  for (const r of rows) { const p = pay[r.id + '-' + py + '-' + pm]; if (p !== undefined && ent[r.id + '-' + m] === undefined) er.push({ row_id: r.id, year, month: m, amount: p }); }
+  let m = +$('#mm').value;
+  if (innerWidth > 700) { const a = prompt('Kopiera förra månadens belopp till vilken månad? (1–12)', String(new Date().getMonth() + 1)); if (a === null) return; m = +a; if (!(m >= 1 && m <= 12)) { status('Ogiltig månad', true); return; } }
+  const pm = m === 1 ? 12 : m - 1, py = m === 1 ? year - 1 : year, er = [], ir = [], pinc = {};
+  for (const r of rows.filter(vis)) { const p = pay[r.id + '-' + py + '-' + pm]; if (p !== undefined && ent[r.id + '-' + m] === undefined) er.push({ row_id: r.id, year, month: m, amount: p }); }
   if (m > 1) inc.forEach(r => pinc[r.id] = ient[r.id + '-' + pm]);
   else { const { data } = await sb.from('income_entries').select('*').eq('year', year - 1).eq('month', 12); (data || []).forEach(e => pinc[e.income_id] = Number(e.amount)); }
   for (const r of inc) if (pinc[r.id] !== undefined && ient[r.id + '-' + m] === undefined) ir.push({ income_id: r.id, year, month: m, amount: pinc[r.id] });
