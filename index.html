@@ -37,6 +37,7 @@ td.addr{text-align:left}td.addr button{border:none;background:none;color:var(--a
 .loans td input{width:110px}.loans td input[type=date]{width:140px}.loans td input.nm{width:150px;text-align:left}
 .hint{color:var(--mut);font-size:13px;margin:10px 2px}
 .hide{display:none}
+.stp{display:flex;gap:8px;align-items:center;margin:0 0 10px}.stp b{min-width:150px;text-align:center;text-transform:capitalize}
 .tx{font-size:11px;color:var(--mut);border:none;background:none;padding:0 0 0 8px;cursor:pointer}
 .th{padding:5px 2px;border-bottom:1px solid var(--line)}.th button{padding:0 6px;margin-left:6px}
 #dtbl td{padding:5px 8px}
@@ -84,6 +85,7 @@ tr.tot0 td{background:var(--tot);color:var(--totx);font-weight:700}
   <main>
     <div id="lop"><div class="wrap"><table id="tbl"></table></div></div>
     <div id="lan" class="hide">
+      <div class="stp"><button id="mprev" title="Föregående månad">◀</button><b id="mlab"></b><button id="mnext" title="Nästa månad">▶</button><button id="mnow">Idag</button></div>
       <div class="wrap"><table id="ltbl" class="loans"></table></div>
       <p class="hint">Fyll i saldot från banken och datumet det gällde. Har du angett amortering per månad räknar sidan själv ner saldot för varje hel månad som gått sedan datumet. Skriv in ett nytt saldo när du vill justera.</p>
       <button id="addloan">+ Lägg till lån</button>
@@ -103,6 +105,8 @@ const SUPABASE_KEY = 'sb_publishable___FxBwvI6ajJKOCy0Rccaw_RDKNEkae';   // den 
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = s => document.querySelector(s);
+const MF = ['januari','februari','mars','april','maj','juni','juli','augusti','september','oktober','november','december'];
+let vy = null, vm = null;   // vald månad på Lån-fliken (null = nu)
 const MN = ['Jan','Feb','Mar','Apr','Maj','Jun','Jul','Aug','Sep','Okt','Nov','Dec'];
 const fmt = n => Math.round(n).toLocaleString('sv-SE');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -272,7 +276,7 @@ $('#cp').onclick = async () => {
   renderTable(); status('Kopierat ✓');
 };
 MN.forEach((n, i) => $('#mm').add(new Option(n, i + 1, false, i === new Date().getMonth())));
-$('#yr').onchange = async e => { year = +e.target.value; await loadEntries(); renderTable(); };
+$('#yr').onchange = async e => { year = +e.target.value; if (vy) vy = year; await loadEntries(); renderTable(); };
 
 /* ---------- Lån ---------- */
 function termAt(id, y, m){
@@ -304,7 +308,7 @@ function balAt(l, y, m){
 }
 function cur(l){ const n = new Date(); let y = n.getFullYear(), m = n.getMonth() + 1; if (n.getDate() < 28) { m--; if (m < 1) { m = 12; y--; } } return balAt(l, y, m); }
 function renderLoans(){
-  let h = '<thead><tr><th>Lån</th><th>Saldo</th><th>Saldo avser datum</th><th>Amortering/mån</th><th>Ränta %</th><th>Saldo idag</th><th>Ränta/mån</th><th>Totalt/mån</th><th>Kopplad utgift</th></tr></thead><tbody>';
+  let h = '<thead><tr><th>Lån</th><th>Saldo</th><th>Saldo avser datum</th><th>Amortering/mån</th><th>Ränta %</th><th id="lbal">Saldo idag</th><th>Ränta/mån</th><th>Totalt/mån</th><th>Kopplad utgift</th></tr></thead><tbody>';
   for (const l of loans) {
     const eff = termAt(l.id, new Date().getFullYear(), new Date().getMonth() + 1);
     const opts = '<option value="">–</option>' + rows.map(r => `<option value="${r.id}"${r.id == l.expense_row_id ? ' selected' : ''}>${esc(r.name)}</option>`).join('') + '<option value="new">+ Ny utgiftsrad…</option>';
@@ -318,8 +322,8 @@ function renderLoans(){
   h += '<tr class="tot"><td>Skulder totalt</td><td></td><td></td><td></td><td></td><td data-lt></td><td data-li></td><td data-lc></td><td></td></tr></tbody>';
   $('#ltbl').innerHTML = h; updateLoanTotals();
 }
-function totM(l, i){   // amortering + ränta per månad (utan fast amortering: senaste betalningen i Löpande)
-  const d = new Date(); let y = d.getFullYear(), m = d.getMonth() + 1; const a = termAt(l.id, y, m).a || 0;
+function totM(l, i, y, m){   // amortering + ränta per månad (utan fast amortering: senaste betalningen i Löpande)
+  const a = termAt(l.id, y, m).a || 0;
   if (a) return a + i;
   if (l.expense_row_id) for (let n = 0; n < 12; n++) { const p = pay[l.expense_row_id + '-' + y + '-' + m]; if (p) return p; if (--m < 1) { m = 12; y--; } }
   return i;
@@ -327,11 +331,16 @@ function totM(l, i){   // amortering + ränta per månad (utan fast amortering: 
 function updateLoanTotals(){
   if (!$('[data-lt]')) return;
   let t = 0, it = 0, tc = 0;
+  const [vyy, vmm] = viewYM(), isNow = vyy * 12 + vmm === nowK(), lab = isNow ? 'Saldo idag' : 'Saldo slut ' + MF[vmm - 1].slice(0, 3) + ' ' + vyy;
+  $('#lbal').textContent = lab; $('#mlab').textContent = MF[vmm - 1] + ' ' + vyy + (isNow ? ' (nu)' : '');
   document.querySelectorAll('tr[data-l]').forEach(tr => {
     const l = loans.find(x => x.id == tr.dataset.l); if (!l) return;
-    const n = cur(l), rt = termAt(l.id, new Date().getFullYear(), new Date().getMonth() + 1).r, i = rt ? n * rt / 1200 : 0;
+    let n, i; const rt = termAt(l.id, vyy, vmm).r;
+    if (isNow) { n = cur(l); i = rt ? n * rt / 1200 : 0; }
+    else { n = balAt(l, vyy, vmm); i = rt ? balAt(l, vmm === 1 ? vyy - 1 : vyy, vmm === 1 ? 12 : vmm - 1) * rt / 1200 : 0; }
+    tr.querySelector('[data-now]').dataset.label = lab;
     tr.querySelector('[data-now]').textContent = fmt(n); tr.querySelector('[data-int]').textContent = i ? fmt(i) : '';
-    const tt = totM(l, i); tr.querySelector('[data-chg]').textContent = tt ? fmt(tt) : ''; tc += tt; t += n; it += i;
+    const tt = totM(l, i, vyy, vmm); tr.querySelector('[data-chg]').textContent = tt ? fmt(tt) : ''; tc += tt; t += n; it += i;
   });
   $('[data-lt]').textContent = fmt(t); $('[data-li]').textContent = it ? fmt(it) : ''; $('[data-lc]').textContent = tc ? fmt(tc) : ''; renderDev();
 }
@@ -400,6 +409,20 @@ $('#addloan').onclick = async () => {
   if (error) { status(error.message, true); return; }
   await loadStatic(); renderLoans();
 };
+
+/* ---------- Bläddra månad på Lån-fliken ---------- */
+const nowYM = () => { const n = new Date(); return [n.getFullYear(), n.getMonth() + 1]; };
+const viewYM = () => vy ? [vy, vm] : nowYM();
+async function setView(y, m){
+  while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; }
+  const [ny] = nowYM(); if (y < 2025 || y > ny + 1) return;
+  vy = y; vm = m;
+  if (y !== year) { year = y; $('#yr').value = y; await loadEntries(); renderTable(); }
+  $('#mm').value = m; applyMonth(); updateLoanTotals();
+}
+$('#mprev').onclick = () => { const [y, m] = viewYM(); setView(y, m - 1); };
+$('#mnext').onclick = () => { const [y, m] = viewYM(); setView(y, m + 1); };
+$('#mnow').onclick = async () => { const [y, m] = nowYM(); await setView(y, m); vy = vm = null; updateLoanTotals(); };
 
 /* ---------- Flikar ---------- */
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
