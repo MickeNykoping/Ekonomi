@@ -37,6 +37,7 @@ td.addr{text-align:left}td.addr button{border:none;background:none;color:var(--a
 .loans td input{width:110px}.loans td input[type=date]{width:140px}.loans td input.nm{width:150px;text-align:left}
 .hint{color:var(--mut);font-size:13px;margin:10px 2px}
 .hide{display:none}
+.tx{font-size:11px;color:var(--mut);border:none;background:none;padding:0 0 0 8px;cursor:pointer}
 .th{padding:5px 2px;border-bottom:1px solid var(--line)}.th button{padding:0 6px;margin-left:6px}
 #dtbl td{padding:5px 8px}
 tr.tot0 td{background:var(--tot);color:var(--totx);font-weight:700}
@@ -162,7 +163,7 @@ function renderTable(){
   let h = '<thead><tr><th>Utgift</th>' + MN.map((m,i) => `<th data-col="${i+1}">${m}</th>`).join('') + '<th>Summa/år</th></tr></thead><tbody>';
   h += '<tr class="cat"><td>Inkomster</td>' + MN.map((_, i) => `<td class="cs" data-col="${i+1}" data-im="${i+1}"></td>`).join('') + '<td class="cs" data-it></td></tr>';
   for (const r of inc) {
-    h += `<tr data-i="${r.id}"><td class="n">${esc(r.name)}</td>`;
+    h += `<tr data-i="${r.id}"><td class="n">${esc(r.name)}<button class="tx" data-tax="${r.id}" title="Ändra skatt">${r.tax_rate == null ? 'netto' : 'brutto, ' + String(+r.tax_rate).replace('.', ',') + ' % skatt'}</button></td>`;
     for (let m = 1; m <= 12; m++) { const v = ient[r.id + '-' + m]; h += `<td data-col="${m}"><input inputmode="decimal" data-i="${r.id}" data-m="${m}" value="${v === undefined ? '' : v}"></td>`; }
     h += '<td class="rt"></td></tr>';
   }
@@ -198,7 +199,8 @@ function updateTotals(){
   document.querySelectorAll('[data-tm]').forEach(td => td.textContent = fmt(tm[td.dataset.tm] || 0));
   const t = document.querySelector('[data-ty]'); if (t) t.textContent = fmt(ty);
   const im = {}, rowI = {}; let iy = 0;
-  for (const k in ient) { const [id, m] = k.split('-'); im[m] = (im[m] || 0) + ient[k]; rowI[id] = (rowI[id] || 0) + ient[k]; iy += ient[k]; }
+  const tax = {}; inc.forEach(r => tax[r.id] = r.tax_rate == null ? 0 : +r.tax_rate);
+  for (const k in ient) { const [id, m] = k.split('-'), v = ient[k] * (1 - (tax[id] || 0) / 100); im[m] = (im[m] || 0) + v; rowI[id] = (rowI[id] || 0) + v; iy += v; }
   document.querySelectorAll('tr[data-i]').forEach(tr => tr.querySelector('.rt').textContent = fmt(rowI[tr.dataset.i] || 0));
   document.querySelectorAll('[data-im]').forEach(td => td.textContent = fmt(im[td.dataset.im] || 0));
   const itd = document.querySelector('[data-it]'); if (itd) itd.textContent = fmt(iy);
@@ -227,6 +229,16 @@ async function saveInc(el){
   updateTotals(); error ? status('Kunde inte spara: ' + error.message, true) : status('Sparat ✓');
 }
 $('#tbl').addEventListener('click', async e => {
+  const tb = e.target.closest('[data-tax]');
+  if (tb) {
+    const r = inc.find(x => x.id == tb.dataset.tax), cur = r.tax_rate == null ? '' : String(r.tax_rate).replace('.', ',');
+    const a = prompt('Skatt i procent?\nBeloppen du skriver in räknas då som lön FÖRE skatt.\nLämna tomt om du skriver in lön efter skatt.', cur);
+    if (a === null) return;
+    const v = parse(a); if (Number.isNaN(v) || (v !== null && (v < 0 || v >= 100))) { status('Ogiltig skatteprocent', true); return; }
+    const { error } = await sb.from('income_rows').update({ tax_rate: v }).eq('id', r.id);
+    if (error) { status('Kunde inte spara: ' + error.message, true); return; }
+    await loadStatic(); renderTable(); status('Sparat ✓'); return;
+  }
   if (e.target.closest('[data-addinc]')) {
     const name = prompt('Namn på ny inkomst:'); if (!name || !name.trim()) return;
     const { error } = await sb.from('income_rows').insert({ name: name.trim(), sort: Math.max(0, ...inc.map(r => r.sort)) + 1 });
