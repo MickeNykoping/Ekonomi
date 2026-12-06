@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hembudget</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1d2330;--mut:#6b7385;--line:#e3e6ec;--acc:#2f6fed;--cat:#eaf0fd;--tot:#1d2330;--totx:#fff;--err:#c0392b}
+@media(prefers-color-scheme:dark){:root{--bg:#14171d;--card:#1c2029;--tx:#e8ebf2;--mut:#98a0b3;--line:#2c323f;--acc:#6b9bff;--cat:#232a3a;--tot:#2c3446;--totx:#fff}}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{display:flex;gap:12px;align-items:center;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header h1{font-size:18px;margin:0 8px 0 0}
+.tab,button,select{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+.tab.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.sp{flex:1}#st{color:var(--mut);font-size:13px}#st.err{color:var(--err)}
+main{padding:12px 16px}
+.wrap{overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;max-height:calc(100vh - 120px)}
+table{border-collapse:separate;border-spacing:0;width:100%}
+th,td{padding:2px 6px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:right}
+th{position:sticky;top:0;background:var(--card);z-index:2;font-weight:600;padding:8px 6px}
+td:first-child,th:first-child{position:sticky;left:0;text-align:left;background:var(--card);z-index:1;min-width:170px}
+th:first-child{z-index:3}
+tr.cat td{background:var(--cat);font-weight:600}
+tr.cat td:first-child{background:var(--cat)}
+tr.tot td{background:var(--tot);color:var(--totx);font-weight:700;position:sticky;bottom:0;z-index:2}
+tr.tot td:first-child{z-index:3}
+td input{width:68px;text-align:right;border:1px solid transparent;background:transparent;color:inherit;font:inherit;padding:4px;border-radius:6px}
+td input:hover{border-color:var(--line)}td input:focus{outline:none;border-color:var(--acc);background:var(--bg)}
+td.rt,td.cs{font-weight:600;padding-right:10px}
+td.n{padding-left:16px}
+td.addr{text-align:left}td.addr button{border:none;background:none;color:var(--acc);padding:4px 16px;font-size:13px}
+#login{max-width:340px;margin:12vh auto;background:var(--card);padding:24px;border:1px solid var(--line);border-radius:12px}
+#login input{width:100%;margin:6px 0 12px;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+#login button{width:100%;background:var(--acc);color:#fff;border:none;padding:10px}
+#lerr{color:var(--err);font-size:13px;min-height:18px}
+.loans td input{width:110px}.loans td input[type=date]{width:140px}.loans td input.nm{width:150px;text-align:left}
+.hint{color:var(--mut);font-size:13px;margin:10px 2px}
+.hide{display:none}
+</style>
+</head>
+<body>
+<div id="login" class="hide">
+  <h2 style="margin-top:0">Hembudget</h2>
+  <label>E-post<input id="em" type="email" autocomplete="username"></label>
+  <label>Lösenord<input id="pw" type="password" autocomplete="current-password"></label>
+  <div id="lerr"></div>
+  <button id="lbtn">Logga in</button>
+</div>
+
+<div id="app" class="hide">
+  <header>
+    <h1>Hembudget</h1>
+    <button class="tab on" data-t="lop">Löpande</button>
+    <button class="tab" data-t="lan">Lån</button>
+    <select id="yr"></select>
+    <span class="sp"></span><span id="st"></span>
+    <button id="out">Logga ut</button>
+  </header>
+  <main>
+    <div id="lop"><div class="wrap"><table id="tbl"></table></div></div>
+    <div id="lan" class="hide">
+      <div class="wrap"><table id="ltbl" class="loans"></table></div>
+      <p class="hint">Fyll i saldot från banken och datumet det gällde. Har du angett amortering per månad räknar sidan själv ner saldot för varje hel månad som gått sedan datumet. Skriv in ett nytt saldo när du vill justera.</p>
+      <button id="addloan">+ Lägg till lån</button>
+    </div>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const SUPABASE_URL = 'https://nchmzvsetoqglkaqmkoe.supabase.co';
+const SUPABASE_KEY = 'sb_publishable___FxBwvI6ajJKOCy0Rccaw_RDKNEkae';   // den publika (anon/publishable) nyckeln
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = s => document.querySelector(s);
+const MN = ['Jan','Feb','Mar','Apr','Maj','Jun','Jul','Aug','Sep','Okt','Nov','Dec'];
+const fmt = n => Math.round(n).toLocaleString('sv-SE');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const parse = s => { s = String(s).replace(/\s/g,'').replace(',','.'); if (s==='') return null; const n = Number(s); return isNaN(n) ? NaN : n; };
+let year = new Date().getFullYear(), cats = [], rows = [], ent = {}, loans = [], started = false;
+
+function status(t, err){ const e = $('#st'); e.textContent = t; e.className = err ? 'err' : ''; }
+
+/* ---------- Inloggning ---------- */
+async function init(){
+  const { data:{ session } } = await sb.auth.getSession();
+  session ? start() : showLogin();
+  sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT') showLogin(); });
+}
+function showLogin(){ $('#app').classList.add('hide'); $('#login').classList.remove('hide'); }
+$('#lbtn').onclick = async () => {
+  if (SUPABASE_KEY.startsWith('KLISTRA')) { $('#lerr').textContent = 'Nyckeln saknas i index.html'; return; }
+  const { error } = await sb.auth.signInWithPassword({ email: $('#em').value.trim(), password: $('#pw').value });
+  if (error) $('#lerr').textContent = error.status === 400 ? 'Fel e-post eller lösenord' : 'Kunde inte nå databasen: ' + error.message;
+  else { $('#lerr').textContent = ''; start(); }
+};
+$('#pw').onkeydown = e => { if (e.key === 'Enter') $('#lbtn').click(); };
+$('#out').onclick = () => sb.auth.signOut();
+
+/* ---------- Start och data ---------- */
+async function start(){
+  $('#login').classList.add('hide'); $('#app').classList.remove('hide');
+  const y = new Date().getFullYear(); $('#yr').innerHTML = '';
+  for (let i = 2025; i <= y + 1; i++) $('#yr').add(new Option(i, i, false, i === year));
+  await loadStatic(); await loadEntries(); renderTable(); renderLoans();
+  if (!started) { started = true; subscribe(); }
+  status('Ansluten');
+}
+async function loadStatic(){
+  const [c, r, l] = await Promise.all([
+    sb.from('categories').select('*').order('sort'),
+    sb.from('expense_rows').select('*').eq('archived', false).order('sort'),
+    sb.from('loans').select('*').order('sort')]);
+  if (c.error || r.error || l.error) { status('Kunde inte hämta data', true); return; }
+  cats = c.data; rows = r.data; loans = l.data;
+}
+async function loadEntries(){
+  const { data, error } = await sb.from('entries').select('*').eq('year', year).limit(5000);
+  if (error) { status('Kunde inte hämta belopp', true); return; }
+  ent = {}; data.forEach(e => ent[e.row_id + '-' + e.month] = Number(e.amount));
+}
+
+/* ---------- Löpande ---------- */
+function renderTable(){
+  let h = '<thead><tr><th>Utgift</th>' + MN.map(m => `<th>${m}</th>`).join('') + '<th>Summa/år</th></tr></thead><tbody>';
+  for (const c of cats) {
+    h += `<tr class="cat" data-c="${c.id}"><td>${esc(c.name)}</td>` + MN.map((_, i) => `<td class="cs" data-cm="${i+1}"></td>`).join('') + '<td class="cs" data-ct></td></tr>';
+    for (const r of rows.filter(r => r.category_id === c.id)) {
+      h += `<tr data-r="${r.id}"><td class="n">${esc(r.name)}</td>`;
+      for (let m = 1; m <= 12; m++) { const v = ent[r.id + '-' + m]; h += `<td><input inputmode="decimal" data-r="${r.id}" data-m="${m}" value="${v === undefined ? '' : v}"></td>`; }
+      h += '<td class="rt"></td></tr>';
+    }
+    h += `<tr><td class="addr" colspan="14"><button data-add="${c.id}">+ Lägg till utgift</button></td></tr>`;
+  }
+  h += '<tr class="tot"><td>Summa</td>' + MN.map((_, i) => `<td data-tm="${i+1}"></td>`).join('') + '<td data-ty></td></tr></tbody>';
+  $('#tbl').innerHTML = h; updateTotals();
+}
+function updateTotals(){
+  const rm = {}, cm = {}, tm = {}; let ty = 0;
+  const rowCat = {}; rows.forEach(r => rowCat[r.id] = r.category_id);
+  for (const k in ent) {
+    const [r, m] = k.split('-').map(Number), v = ent[k], c = rowCat[r];
+    if (c === undefined) continue;
+    rm[r] = (rm[r] || 0) + v; cm[c + '-' + m] = (cm[c + '-' + m] || 0) + v; cm[c] = (cm[c] || 0) + v;
+    tm[m] = (tm[m] || 0) + v; ty += v;
+  }
+  document.querySelectorAll('tr[data-r]').forEach(tr => tr.querySelector('.rt').textContent = fmt(rm[tr.dataset.r] || 0));
+  document.querySelectorAll('tr.cat').forEach(tr => {
+    const c = tr.dataset.c;
+    tr.querySelectorAll('[data-cm]').forEach(td => td.textContent = fmt(cm[c + '-' + td.dataset.cm] || 0));
+    tr.querySelector('[data-ct]').textContent = fmt(cm[c] || 0);
+  });
+  document.querySelectorAll('[data-tm]').forEach(td => td.textContent = fmt(tm[td.dataset.tm] || 0));
+  const t = document.querySelector('[data-ty]'); if (t) t.textContent = fmt(ty);
+}
+$('#tbl').addEventListener('change', async e => {
+  const el = e.target; if (el.tagName !== 'INPUT') return;
+  const r = +el.dataset.r, m = +el.dataset.m, key = r + '-' + m, v = parse(el.value);
+  if (Number.isNaN(v)) { el.value = ent[key] ?? ''; status('Ogiltigt belopp', true); return; }
+  status('Sparar…');
+  let error;
+  if (v === null) { delete ent[key]; ({ error } = await sb.from('entries').delete().match({ row_id: r, year, month: m })); }
+  else { ent[key] = v; el.value = v; ({ error } = await sb.from('entries').upsert({ row_id: r, year, month: m, amount: v, updated_at: new Date().toISOString() })); }
+  updateTotals(); error ? status('Kunde inte spara: ' + error.message, true) : status('Sparat ✓');
+});
+$('#tbl').addEventListener('click', async e => {
+  const b = e.target.closest('[data-add]'); if (!b) return;
+  const name = prompt('Namn på ny utgift:'); if (!name || !name.trim()) return;
+  const sort = Math.max(0, ...rows.map(r => r.sort)) + 1;
+  const { error } = await sb.from('expense_rows').insert({ category_id: +b.dataset.add, name: name.trim(), sort });
+  if (error) { status(error.message.includes('duplicate') ? 'Namnet finns redan' : error.message, true); return; }
+  await loadStatic(); renderTable();
+});
+$('#yr').onchange = async e => { year = +e.target.value; await loadEntries(); renderTable(); };
+
+/* ---------- Lån ---------- */
+function cur(l){
+  const a = +l.monthly_amortization || 0; if (!a) return +l.balance;
+  const b = new Date(l.balance_date), t = new Date();
+  let m = (t.getFullYear() - b.getFullYear()) * 12 + t.getMonth() - b.getMonth();
+  if (t.getDate() < b.getDate()) m--;
+  return Math.max(0, l.balance - a * Math.max(0, m));
+}
+function renderLoans(){
+  let h = '<thead><tr><th>Lån</th><th>Saldo</th><th>Saldo avser datum</th><th>Amortering/mån</th><th>Ränta %</th><th>Saldo idag</th><th>Ränta/mån</th></tr></thead><tbody>';
+  for (const l of loans) {
+    h += `<tr data-l="${l.id}"><td><input class="nm" data-f="name" value="${esc(l.name)}"></td>
+      <td><input inputmode="decimal" data-f="balance" value="${l.balance}"></td>
+      <td><input type="date" data-f="balance_date" value="${l.balance_date}"></td>
+      <td><input inputmode="decimal" data-f="monthly_amortization" value="${l.monthly_amortization ?? ''}"></td>
+      <td><input inputmode="decimal" data-f="interest_rate" value="${l.interest_rate ?? ''}"></td>
+      <td class="cs" data-now></td><td data-int></td></tr>`;
+  }
+  h += '<tr class="tot"><td>Skulder totalt</td><td></td><td></td><td></td><td></td><td data-lt></td><td data-li></td></tr></tbody>';
+  $('#ltbl').innerHTML = h; updateLoanTotals();
+}
+function updateLoanTotals(){
+  let t = 0, it = 0;
+  document.querySelectorAll('tr[data-l]').forEach(tr => {
+    const l = loans.find(x => x.id == tr.dataset.l); if (!l) return;
+    const n = cur(l), i = l.interest_rate ? n * l.interest_rate / 100 / 12 : 0;
+    tr.querySelector('[data-now]').textContent = fmt(n); tr.querySelector('[data-int]').textContent = i ? fmt(i) : '';
+    t += n; it += i;
+  });
+  $('[data-lt]').textContent = fmt(t); $('[data-li]').textContent = it ? fmt(it) : '';
+}
+$('#ltbl').addEventListener('change', async e => {
+  const el = e.target, f = el.dataset.f, l = loans.find(x => x.id == el.closest('tr').dataset.l); if (!f || !l) return;
+  let v = el.value;
+  if (f !== 'name' && f !== 'balance_date') { v = parse(v); if (Number.isNaN(v) || (v === null && f === 'balance')) { el.value = l[f] ?? ''; status('Ogiltigt värde', true); return; } }
+  if (f === 'balance' || f === 'monthly_amortization') { /* saldo ändrat: datum följer med */ }
+  const upd = { [f]: v };
+  if (f === 'balance' && !e.shiftKey) upd.balance_date = new Date().toISOString().slice(0, 10);
+  status('Sparar…');
+  const { error } = await sb.from('loans').update(upd).eq('id', l.id);
+  if (error) { status('Kunde inte spara: ' + error.message, true); return; }
+  Object.assign(l, upd); status('Sparat ✓');
+  if (upd.balance_date) el.closest('tr').querySelector('[data-f=balance_date]').value = upd.balance_date;
+  updateLoanTotals();
+});
+$('#addloan').onclick = async () => {
+  const name = prompt('Namn på lånet:'); if (!name || !name.trim()) return;
+  const { error } = await sb.from('loans').insert({ name: name.trim(), balance: 0, sort: Math.max(0, ...loans.map(l => l.sort)) + 1 });
+  if (error) { status(error.message, true); return; }
+  await loadStatic(); renderLoans();
+};
+
+/* ---------- Flikar ---------- */
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
+  $('#lop').classList.toggle('hide', b.dataset.t !== 'lop'); $('#lan').classList.toggle('hide', b.dataset.t !== 'lan');
+  $('#yr').classList.toggle('hide', b.dataset.t !== 'lop');
+});
+
+/* ---------- Realtid ---------- */
+function subscribe(){
+  sb.channel('hembudget')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'entries' }, p => {
+      const rec = p.eventType === 'DELETE' ? p.old : p.new;
+      if (!rec || rec.year !== year) return;
+      const key = rec.row_id + '-' + rec.month;
+      if (p.eventType === 'DELETE') delete ent[key]; else ent[key] = Number(rec.amount);
+      const el = document.querySelector(`input[data-r="${rec.row_id}"][data-m="${rec.month}"]`);
+      if (el && el !== document.activeElement) el.value = ent[key] ?? '';
+      updateTotals();
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'expense_rows' }, async () => { if (!document.activeElement.closest('#tbl')) { await loadStatic(); renderTable(); } })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'categories' }, async () => { if (!document.activeElement.closest('#tbl')) { await loadStatic(); renderTable(); } })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'loans' }, async () => { if (!document.activeElement.closest('#ltbl')) { await loadStatic(); renderLoans(); } })
+    .subscribe();
+}
+init();
+</script>
+</body>
+</html>
