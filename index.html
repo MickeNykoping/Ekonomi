@@ -37,9 +37,9 @@ td.addr{text-align:left}td.addr button{border:none;background:none;color:var(--a
 .loans td input{width:110px}.loans td input[type=date]{width:140px}.loans td input.nm{width:150px;text-align:left}
 .hint{color:var(--mut);font-size:13px;margin:10px 2px}
 .hide{display:none}
-#mm{display:none}
+tr.tot0 td{background:var(--tot);color:var(--totx);font-weight:700}
+.loans td select{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:3px;max-width:150px}
 @media(max-width:700px){
-  #mm{display:inline-block}#mm.hide{display:none}
   main{padding:8px}
   header{padding:8px 10px;gap:8px}header h1{font-size:16px}
   #tbl [data-col]{display:none}#tbl [data-col].sel{display:table-cell}
@@ -56,6 +56,7 @@ td.addr{text-align:left}td.addr button{border:none;background:none;color:var(--a
   .loans td input.nm{width:100%;font-weight:600;text-align:left}
   .loans tr{padding:6px 10px}.loans td{padding:1px 0}
   .loans tr.tot td{position:static}
+  .loans td select{width:150px;font-size:16px}
 }
 </style>
 </head>
@@ -73,7 +74,7 @@ td.addr{text-align:left}td.addr button{border:none;background:none;color:var(--a
     <h1>Hembudget</h1>
     <button class="tab on" data-t="lop">Löpande</button>
     <button class="tab" data-t="lan">Lån</button>
-    <select id="yr"></select><select id="mm"></select>
+    <select id="yr"></select><select id="mm"></select><button id="cp" title="Fyller tomma rutor i vald månad med förra månadens belopp">Kopiera förra månaden</button>
     <span class="sp"></span><span id="st"></span>
     <button id="out">Logga ut</button>
   </header>
@@ -98,7 +99,7 @@ const MN = ['Jan','Feb','Mar','Apr','Maj','Jun','Jul','Aug','Sep','Okt','Nov','D
 const fmt = n => Math.round(n).toLocaleString('sv-SE');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const parse = s => { s = String(s).replace(/\s/g,'').replace(',','.'); if (s==='') return null; const n = Number(s); return isNaN(n) ? NaN : n; };
-let year = new Date().getFullYear(), cats = [], rows = [], ent = {}, loans = [], started = false;
+let year = new Date().getFullYear(), cats = [], rows = [], ent = {}, pay = {}, inc = [], ient = {}, loans = [], started = false;
 
 function status(t, err){ const e = $('#st'); e.textContent = t; e.className = err ? 'err' : ''; }
 
@@ -134,16 +135,30 @@ async function loadStatic(){
     sb.from('loans').select('*').order('sort')]);
   if (c.error || r.error || l.error) { status('Kunde inte hämta data', true); return; }
   cats = c.data; rows = r.data; loans = l.data;
+  const i = await sb.from('income_rows').select('*').order('sort'); inc = i.error ? [] : i.data;
 }
 async function loadEntries(){
-  const { data, error } = await sb.from('entries').select('*').eq('year', year).limit(5000);
+  const { data, error } = await sb.from('entries').select('*').limit(10000);
   if (error) { status('Kunde inte hämta belopp', true); return; }
-  ent = {}; data.forEach(e => ent[e.row_id + '-' + e.month] = Number(e.amount));
+  ent = {}; pay = {}; data.forEach(e => setE(e.row_id, e.year, e.month, Number(e.amount)));
+  ient = {}; const i = await sb.from('income_entries').select('*').eq('year', year);
+  if (!i.error) i.data.forEach(e => ient[e.income_id + '-' + e.month] = Number(e.amount));
+}
+function setE(r, y, m, v){
+  const k = r + '-' + y + '-' + m; if (v == null) delete pay[k]; else pay[k] = v;
+  if (y === year) { const k2 = r + '-' + m; if (v == null) delete ent[k2]; else ent[k2] = v; }
 }
 
 /* ---------- Löpande ---------- */
 function renderTable(){
   let h = '<thead><tr><th>Utgift</th>' + MN.map((m,i) => `<th data-col="${i+1}">${m}</th>`).join('') + '<th>Summa/år</th></tr></thead><tbody>';
+  h += '<tr class="cat"><td>Inkomster</td>' + MN.map((_, i) => `<td class="cs" data-col="${i+1}" data-im="${i+1}"></td>`).join('') + '<td class="cs" data-it></td></tr>';
+  for (const r of inc) {
+    h += `<tr data-i="${r.id}"><td class="n">${esc(r.name)}</td>`;
+    for (let m = 1; m <= 12; m++) { const v = ient[r.id + '-' + m]; h += `<td data-col="${m}"><input inputmode="decimal" data-i="${r.id}" data-m="${m}" value="${v === undefined ? '' : v}"></td>`; }
+    h += '<td class="rt"></td></tr>';
+  }
+  h += '<tr><td class="addr"><button data-addinc="1">+ Lägg till inkomst</button></td></tr>';
   for (const c of cats) {
     h += `<tr class="cat" data-c="${c.id}"><td>${esc(c.name)}</td>` + MN.map((_, i) => `<td class="cs" data-col="${i+1}" data-cm="${i+1}"></td>`).join('') + '<td class="cs" data-ct></td></tr>';
     for (const r of rows.filter(r => r.category_id === c.id)) {
@@ -153,7 +168,8 @@ function renderTable(){
     }
     h += `<tr><td class="addr"><button data-add="${c.id}">+ Lägg till utgift</button></td></tr>`;
   }
-  h += '<tr class="tot"><td>Summa</td>' + MN.map((_, i) => `<td data-col="${i+1}" data-tm="${i+1}"></td>`).join('') + '<td data-ty></td></tr></tbody>';
+  h += '<tr class="tot0"><td>Summa utgifter</td>' + MN.map((_, i) => `<td data-col="${i+1}" data-tm="${i+1}"></td>`).join('') + '<td data-ty></td></tr>';
+  h += '<tr class="tot"><td>Blir över</td>' + MN.map((_, i) => `<td data-col="${i+1}" data-bm="${i+1}"></td>`).join('') + '<td data-by></td></tr></tbody>';
   $('#tbl').innerHTML = h; updateTotals(); applyMonth();
 }
 function updateTotals(){
@@ -166,25 +182,49 @@ function updateTotals(){
     tm[m] = (tm[m] || 0) + v; ty += v;
   }
   document.querySelectorAll('tr[data-r]').forEach(tr => tr.querySelector('.rt').textContent = fmt(rm[tr.dataset.r] || 0));
-  document.querySelectorAll('tr.cat').forEach(tr => {
+  document.querySelectorAll('tr.cat[data-c]').forEach(tr => {
     const c = tr.dataset.c;
     tr.querySelectorAll('[data-cm]').forEach(td => td.textContent = fmt(cm[c + '-' + td.dataset.cm] || 0));
     tr.querySelector('[data-ct]').textContent = fmt(cm[c] || 0);
   });
   document.querySelectorAll('[data-tm]').forEach(td => td.textContent = fmt(tm[td.dataset.tm] || 0));
   const t = document.querySelector('[data-ty]'); if (t) t.textContent = fmt(ty);
+  const im = {}, rowI = {}; let iy = 0;
+  for (const k in ient) { const [id, m] = k.split('-'); im[m] = (im[m] || 0) + ient[k]; rowI[id] = (rowI[id] || 0) + ient[k]; iy += ient[k]; }
+  document.querySelectorAll('tr[data-i]').forEach(tr => tr.querySelector('.rt').textContent = fmt(rowI[tr.dataset.i] || 0));
+  document.querySelectorAll('[data-im]').forEach(td => td.textContent = fmt(im[td.dataset.im] || 0));
+  const itd = document.querySelector('[data-it]'); if (itd) itd.textContent = fmt(iy);
+  const setBal = (td, v) => { td.textContent = fmt(v); td.style.color = v < 0 ? '#ff8a80' : ''; };
+  document.querySelectorAll('[data-bm]').forEach(td => setBal(td, (im[td.dataset.bm] || 0) - (tm[td.dataset.bm] || 0)));
+  const by = document.querySelector('[data-by]'); if (by) setBal(by, iy - ty);
+  updateLoanTotals();
 }
 $('#tbl').addEventListener('change', async e => {
   const el = e.target; if (el.tagName !== 'INPUT') return;
+  if (el.dataset.i) return saveInc(el);
   const r = +el.dataset.r, m = +el.dataset.m, key = r + '-' + m, v = parse(el.value);
   if (Number.isNaN(v)) { el.value = ent[key] ?? ''; status('Ogiltigt belopp', true); return; }
   status('Sparar…');
   let error;
-  if (v === null) { delete ent[key]; ({ error } = await sb.from('entries').delete().match({ row_id: r, year, month: m })); }
-  else { ent[key] = v; el.value = v; ({ error } = await sb.from('entries').upsert({ row_id: r, year, month: m, amount: v, updated_at: new Date().toISOString() })); }
+  if (v === null) { setE(r, year, m, null); ({ error } = await sb.from('entries').delete().match({ row_id: r, year, month: m })); }
+  else { setE(r, year, m, v); el.value = v; ({ error } = await sb.from('entries').upsert({ row_id: r, year, month: m, amount: v, updated_at: new Date().toISOString() })); }
   updateTotals(); error ? status('Kunde inte spara: ' + error.message, true) : status('Sparat ✓');
 });
+async function saveInc(el){
+  const id = +el.dataset.i, m = +el.dataset.m, k = id + '-' + m, v = parse(el.value);
+  if (Number.isNaN(v)) { el.value = ient[k] ?? ''; status('Ogiltigt belopp', true); return; }
+  status('Sparar…'); let error;
+  if (v === null) { delete ient[k]; ({ error } = await sb.from('income_entries').delete().match({ income_id: id, year, month: m })); }
+  else { ient[k] = v; el.value = v; ({ error } = await sb.from('income_entries').upsert({ income_id: id, year, month: m, amount: v })); }
+  updateTotals(); error ? status('Kunde inte spara: ' + error.message, true) : status('Sparat ✓');
+}
 $('#tbl').addEventListener('click', async e => {
+  if (e.target.closest('[data-addinc]')) {
+    const name = prompt('Namn på ny inkomst:'); if (!name || !name.trim()) return;
+    const { error } = await sb.from('income_rows').insert({ name: name.trim(), sort: Math.max(0, ...inc.map(r => r.sort)) + 1 });
+    if (error) { status(error.message, true); return; }
+    await loadStatic(); renderTable(); return;
+  }
   const b = e.target.closest('[data-add]'); if (!b) return;
   const name = prompt('Namn på ny utgift:'); if (!name || !name.trim()) return;
   const sort = Math.max(0, ...rows.map(r => r.sort)) + 1;
@@ -197,11 +237,31 @@ function applyMonth(){
   document.querySelectorAll('#tbl [data-col]').forEach(c => c.classList.toggle('sel', c.dataset.col === m));
 }
 $('#mm').onchange = applyMonth;
+$('#cp').onclick = async () => {
+  const m = +$('#mm').value, pm = m === 1 ? 12 : m - 1, py = m === 1 ? year - 1 : year, er = [], ir = [], pinc = {};
+  for (const r of rows) { const p = pay[r.id + '-' + py + '-' + pm]; if (p !== undefined && ent[r.id + '-' + m] === undefined) er.push({ row_id: r.id, year, month: m, amount: p }); }
+  if (m > 1) inc.forEach(r => pinc[r.id] = ient[r.id + '-' + pm]);
+  else { const { data } = await sb.from('income_entries').select('*').eq('year', year - 1).eq('month', 12); (data || []).forEach(e => pinc[e.income_id] = Number(e.amount)); }
+  for (const r of inc) if (pinc[r.id] !== undefined && ient[r.id + '-' + m] === undefined) ir.push({ income_id: r.id, year, month: m, amount: pinc[r.id] });
+  if (!er.length && !ir.length) { status('Inget att kopiera till ' + MN[m - 1], true); return; }
+  if (!confirm(`Fyll i ${er.length + ir.length} tomma rutor i ${MN[m - 1]} med beloppen från ${MN[pm - 1]}?`)) return;
+  status('Kopierar…');
+  const [a, b] = await Promise.all([er.length ? sb.from('entries').upsert(er) : {}, ir.length ? sb.from('income_entries').upsert(ir) : {}]);
+  if (a.error || b.error) { status('Kunde inte kopiera', true); return; }
+  er.forEach(x => setE(x.row_id, x.year, x.month, x.amount)); ir.forEach(x => ient[x.income_id + '-' + x.month] = x.amount);
+  renderTable(); status('Kopierat ✓');
+};
 MN.forEach((n, i) => $('#mm').add(new Option(n, i + 1, false, i === new Date().getMonth())));
 $('#yr').onchange = async e => { year = +e.target.value; await loadEntries(); renderTable(); };
 
 /* ---------- Lån ---------- */
 function cur(l){
+  if (l.expense_row_id) {
+    const a = +l.monthly_amortization || 0, b = new Date(l.balance_date), t = new Date(), now = t.getFullYear() * 12 + t.getMonth() + 1;
+    let y = b.getFullYear(), m = b.getMonth() + 1, bal = +l.balance;
+    while (true) { m++; if (m > 12) { m = 1; y++; } if (y * 12 + m > now) break; const p = pay[l.expense_row_id + '-' + y + '-' + m]; if (p) bal -= (a || p); }
+    return Math.max(0, bal);
+  }
   const a = +l.monthly_amortization || 0; if (!a) return +l.balance;
   const b = new Date(l.balance_date), t = new Date();
   let m = (t.getFullYear() - b.getFullYear()) * 12 + t.getMonth() - b.getMonth();
@@ -209,27 +269,29 @@ function cur(l){
   return Math.max(0, l.balance - a * Math.max(0, m));
 }
 function renderLoans(){
-  let h = '<thead><tr><th>Lån</th><th>Saldo</th><th>Saldo avser datum</th><th>Amortering/mån</th><th>Ränta %</th><th>Saldo idag</th><th>Ränta/mån</th></tr></thead><tbody>';
+  let h = '<thead><tr><th>Lån</th><th>Saldo</th><th>Saldo avser datum</th><th>Amortering/mån</th><th>Ränta %</th><th>Saldo idag</th><th>Ränta/mån</th><th>Sänkt sedan saldo</th><th>Kopplad utgift</th></tr></thead><tbody>';
   for (const l of loans) {
+    const opts = '<option value="">–</option>' + rows.map(r => `<option value="${r.id}"${r.id == l.expense_row_id ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
     h += `<tr data-l="${l.id}"><td><input class="nm" data-f="name" value="${esc(l.name)}"></td>
       <td data-label="Saldo"><input inputmode="decimal" data-f="balance" value="${l.balance}"></td>
       <td data-label="Saldo avser datum"><input type="date" data-f="balance_date" value="${l.balance_date}"></td>
       <td data-label="Amortering/mån"><input inputmode="decimal" data-f="monthly_amortization" value="${l.monthly_amortization ?? ''}"></td>
       <td data-label="Ränta %"><input inputmode="decimal" data-f="interest_rate" value="${l.interest_rate ?? ''}"></td>
-      <td class="cs" data-label="Saldo idag" data-now></td><td data-label="Ränta/mån" data-int></td></tr>`;
+      <td class="cs" data-label="Saldo idag" data-now></td><td data-label="Ränta/mån" data-int></td><td data-label="Sänkt sedan saldo" data-chg></td><td data-label="Kopplad utgift"><select data-f="expense_row_id">${opts}</select></td></tr>`;
   }
-  h += '<tr class="tot"><td>Skulder totalt</td><td></td><td></td><td></td><td></td><td data-lt></td><td data-li></td></tr></tbody>';
+  h += '<tr class="tot"><td>Skulder totalt</td><td></td><td></td><td></td><td></td><td data-lt></td><td data-li></td><td data-lc></td><td></td></tr></tbody>';
   $('#ltbl').innerHTML = h; updateLoanTotals();
 }
 function updateLoanTotals(){
-  let t = 0, it = 0;
+  if (!$('[data-lt]')) return;
+  let t = 0, it = 0, tc = 0;
   document.querySelectorAll('tr[data-l]').forEach(tr => {
     const l = loans.find(x => x.id == tr.dataset.l); if (!l) return;
     const n = cur(l), i = l.interest_rate ? n * l.interest_rate / 100 / 12 : 0;
     tr.querySelector('[data-now]').textContent = fmt(n); tr.querySelector('[data-int]').textContent = i ? fmt(i) : '';
-    t += n; it += i;
+    tr.querySelector('[data-chg]').textContent = n !== +l.balance ? fmt(n - l.balance) : ''; tc += n - l.balance; t += n; it += i;
   });
-  $('[data-lt]').textContent = fmt(t); $('[data-li]').textContent = it ? fmt(it) : '';
+  $('[data-lt]').textContent = fmt(t); $('[data-li]').textContent = it ? fmt(it) : ''; $('[data-lc]').textContent = tc ? fmt(tc) : '';
 }
 $('#ltbl').addEventListener('change', async e => {
   const el = e.target, f = el.dataset.f, l = loans.find(x => x.id == el.closest('tr').dataset.l); if (!f || !l) return;
@@ -256,21 +318,30 @@ $('#addloan').onclick = async () => {
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
   $('#lop').classList.toggle('hide', b.dataset.t !== 'lop'); $('#lan').classList.toggle('hide', b.dataset.t !== 'lan');
-  $('#yr').classList.toggle('hide', b.dataset.t !== 'lop'); $('#mm').classList.toggle('hide', b.dataset.t !== 'lop' || innerWidth > 700);
+  $('#yr').classList.toggle('hide', b.dataset.t !== 'lop'); $('#mm').classList.toggle('hide', b.dataset.t !== 'lop'); $('#cp').classList.toggle('hide', b.dataset.t !== 'lop');
 });
 
 /* ---------- Realtid ---------- */
 function subscribe(){
   sb.channel('hembudget')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'entries' }, p => {
-      const rec = p.eventType === 'DELETE' ? p.old : p.new;
-      if (!rec || rec.year !== year) return;
+      const rec = p.eventType === 'DELETE' ? p.old : p.new; if (!rec) return;
+      setE(rec.row_id, rec.year, rec.month, p.eventType === 'DELETE' ? null : Number(rec.amount));
+      if (rec.year !== year) { updateLoanTotals(); return; }
       const key = rec.row_id + '-' + rec.month;
-      if (p.eventType === 'DELETE') delete ent[key]; else ent[key] = Number(rec.amount);
       const el = document.querySelector(`input[data-r="${rec.row_id}"][data-m="${rec.month}"]`);
       if (el && el !== document.activeElement) el.value = ent[key] ?? '';
       updateTotals();
     })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'income_entries' }, p => {
+      const rec = p.eventType === 'DELETE' ? p.old : p.new; if (!rec || rec.year !== year) return;
+      const key = rec.income_id + '-' + rec.month;
+      if (p.eventType === 'DELETE') delete ient[key]; else ient[key] = Number(rec.amount);
+      const el = document.querySelector(`input[data-i="${rec.income_id}"][data-m="${rec.month}"]`);
+      if (el && el !== document.activeElement) el.value = ient[key] ?? '';
+      updateTotals();
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'income_rows' }, async () => { if (!document.activeElement.closest('#tbl')) { await loadStatic(); renderTable(); } })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'expense_rows' }, async () => { if (!document.activeElement.closest('#tbl')) { await loadStatic(); renderTable(); } })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'categories' }, async () => { if (!document.activeElement.closest('#tbl')) { await loadStatic(); renderTable(); } })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'loans' }, async () => { if (!document.activeElement.closest('#ltbl')) { await loadStatic(); renderLoans(); } })
