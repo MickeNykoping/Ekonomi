@@ -96,6 +96,16 @@ tr:hover .dx{opacity:1}
 .pwr{display:flex;gap:6px;align-items:center}.pwr input{margin:6px 0 12px!important}.pwr button{width:auto!important;background:none!important;padding:0 6px!important;margin-bottom:6px}
 .loans td input[type=checkbox]{width:auto!important;height:18px;width:18px}
 @media(max-width:700px){.loans td input[type=checkbox]{width:20px!important}}
+@media print{
+  :root{--tx:#000;--mut:#444;--card:#fff;--bg:#fff;--line:#ccc}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{background:#fff;color:#000}
+  header,#login,#nav,#lop,#lan,.quick{display:none!important}
+  main{padding:0}
+  #ov{max-width:none}
+  .card{box-shadow:none;border:1px solid #ccc;break-inside:avoid}
+  .grid2{grid-template-columns:1fr 1fr}
+}
 </style>
 </head>
 <body>
@@ -533,7 +543,7 @@ function renderOv(){
   if (year === ny && !ic[m]) td.push(`Inga inkomster inlagda för ${MF[m - 1]}.`);
   if (year === ny && !ex[m]) td.push(`Inga utgifter inlagda för ${MF[m - 1]}. Kopiera förra månaden?`);
   el.innerHTML = `<div class="hi"><h2>${hi} 👋</h2><p>Välkommen till Hembudget · ${now.toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div>
-  <div class="quick"><button data-q="lon">💰 Lägg in lön</button><button data-q="kop">📋 Kopiera förra månaden</button><button data-q="lan">🏦 Uppdatera lånesaldo</button></div>
+  <div class="quick"><button data-q="lon">💰 Lägg in lön</button><button data-q="kop">📋 Kopiera förra månaden</button><button data-q="lan">🏦 Uppdatera lånesaldo</button><button data-q="print">🖨️ Skriv ut sammanfattning</button></div>
   <div class="cards"><div class="card"><small>Inkomster ${MF[m - 1]}</small><b>${fmt(ic[m])} kr</b></div><div class="card"><small>Utgifter ${MF[m - 1]}</small><b>${fmt(ex[m])} kr</b></div>
   <div class="card"><small>Blir över</small><b class="${left < 0 ? 'neg' : 'pos'}">${fmt(left)} kr</b></div>
   <div class="card"><small>Skulder totalt</small><b>${fmt(debt)} kr</b><small class="${d0 - debt >= 0 ? 'pos' : 'neg'}">${d0 - debt >= 0 ? '▼ sjunkit ' : '▲ ökat '}${fmt(Math.abs(d0 - debt))} kr sedan årsskiftet</small></div></div>
@@ -544,6 +554,7 @@ function renderOv(){
 }
 $('#ov').addEventListener('click', e => {
   const q = e.target.closest('[data-q]'); if (!q) return; const [, nm] = nowYM();
+  if (q.dataset.q === 'print') { window.print(); return; }
   if (q.dataset.q === 'lan') { go('lan'); return; }
   go('lop'); $('#mm').value = nm; applyMonth();
   if (q.dataset.q === 'kop') $('#cp').click(); else { const i = document.querySelector(`input[data-i][data-m="${nm}"]`); if (i) i.focus(); }
